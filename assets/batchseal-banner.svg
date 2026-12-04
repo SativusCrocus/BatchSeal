@@ -21,7 +21,7 @@
     <text x="120" y="75" fill="#F2F7FA" font-size="25" font-weight="700" letter-spacing=".5">BatchSeal<tspan font-size="16" fill="#9DBAC9" font-weight="400"> / Core</tspan></text>
     <rect x="59" y="111" width="187" height="28" rx="14" stroke="#83EBD0" stroke-opacity=".45" fill="#83EBD0" fill-opacity=".06"/>
     <circle cx="75" cy="125" r="4" fill="#83EBD0"/>
-    <text x="87" y="129" fill="#C1F3E4" font-size="11" font-weight="700" letter-spacing="1.3">v0.1.0  ·  LOCAL-FIRST</text>
+    <text x="87" y="129" fill="#C1F3E4" font-size="11" font-weight="700" letter-spacing="1.3">v0.3.0  ·  LOCAL-FIRST</text>
     <text x="57" y="199" fill="#FFFFFF" font-weight="700" font-size="59" letter-spacing="-2">Verify before</text>
     <text x="57" y="264" fill="url(#mint)" font-weight="700" font-size="59" letter-spacing="-2">you release.</text>
     <text x="61" y="307" fill="#AAC1D0" font-size="19">Cryptographic pre-flight verification</text>

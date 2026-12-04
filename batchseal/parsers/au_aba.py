@@ -1,4 +1,5 @@
 """Australia Direct Entry ABA/Cemtext parser (120-byte ASCII CRLF Type 0/1/7)."""
+from __future__ import annotations
 
 from typing import List
 
@@ -22,8 +23,7 @@ def parse_au_aba(raw_bytes: bytes, **_) -> ParsedPaymentFile:
         return ParsedPaymentFile("AU_ABA", file_hash, [], ["EMPTY_AU_ABA_FILE"], [])
 
     saw_hdr = saw_trl = False
-    batch_desc = "ABA"
-    eff_date = ""
+    batch_desc, eff_date = "ABA", ""
     calc_cred = calc_deb = calc_cnt = entry_seq = 0
 
     for idx, ln in enumerate(lines, 1):
@@ -36,26 +36,18 @@ def parse_au_aba(raw_bytes: bytes, **_) -> ParsedPaymentFile:
             batch_desc = ln[62:74].strip() or "ABA"
             eff_date = ln[74:80].strip()
         elif rtype == "1":
-            bsb = ln[1:8]
-            acct = ln[8:17].strip()
-            tx_code = ln[18:20]
-            amt_str = ln[20:30]
-            title = ln[30:62].strip()
-            lodgement_ref = ln[62:80].strip()
-            trace_bsb = ln[80:87]
-            trace_acct = ln[87:96].strip()
-
+            bsb, acct, tx_code, amt_str = ln[1:8], ln[8:17].strip(), ln[18:20], ln[20:30]
+            title, lodgement_ref = ln[30:62].strip(), ln[62:80].strip()
+            trace_bsb, trace_acct = ln[80:87], ln[87:96].strip()
             if not valid_au_bsb(bsb):
                 structural_errors.append(f"AU_ABA_INVALID_BSB_LINE_{idx}: {bsb}")
             amt_cents = int(amt_str) if amt_str.isdigit() else 0
             if not amt_str.isdigit():
                 structural_errors.append(f"AU_ABA_INVALID_AMOUNT_LINE_{idx}")
-
             calc_cnt += 1
             if tx_code == "13":
                 direction = "DEBIT"
                 calc_deb += amt_cents
-                # Skip self-balancing contra debit from payee lockfile checks
                 if bsb == trace_bsb and acct == trace_acct:
                     continue
             elif tx_code in ("50", "51", "52", "53", "54", "55", "56", "57"):
@@ -64,23 +56,13 @@ def parse_au_aba(raw_bytes: bytes, **_) -> ParsedPaymentFile:
             else:
                 structural_errors.append(f"AU_ABA_UNKNOWN_TX_CODE_LINE_{idx}: {tx_code}")
                 continue
-
             entry_seq += 1
             entries.append(PaymentEntry(
-                rail="AU_ABA",
-                batch_id=batch_desc,
-                entry_index=entry_seq,
-                sec_or_scheme=f"ABA:{tx_code}",
-                entry_description=lodgement_ref,
-                direction=direction,
-                payee_id=lodgement_ref,
-                payee_name=title,
-                bank_id=bsb,
-                account_id=acct,
-                amount_minor=amt_cents,
-                currency="AUD",
-                effective_date=eff_date,
-                trace_or_e2e_id=lodgement_ref,
+                rail="AU_ABA", batch_id=batch_desc, entry_index=entry_seq,
+                sec_or_scheme=f"ABA:{tx_code}", entry_description=lodgement_ref,
+                direction=direction, payee_id=lodgement_ref, payee_name=title,
+                bank_id=bsb, account_id=acct, amount_minor=amt_cents,
+                currency="AUD", effective_date=eff_date, trace_or_e2e_id=lodgement_ref,
             ))
         elif rtype == "7":
             saw_trl = True
@@ -103,5 +85,4 @@ def parse_au_aba(raw_bytes: bytes, **_) -> ParsedPaymentFile:
         structural_errors.append("AU_ABA_MISSING_TYPE_0_HEADER")
     if not saw_trl:
         structural_errors.append("AU_ABA_MISSING_TYPE_7_TRAILER")
-
     return ParsedPaymentFile("AU_ABA", file_hash, entries, structural_errors, [])

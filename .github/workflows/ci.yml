@@ -31,16 +31,16 @@ jobs:
           python -m pip install --upgrade pip
           pip install -e .
 
-      - name: Run 28-scenario multi-rail benchmark & security assertions
+      - name: Run full multi-rail, desktop, compliance pack & licensing tests
         run: |
-          PYTHONPATH=. python3 tests/test_batchseal.py
+          PYTHONPATH=. python3 -m unittest discover -s tests -v
 
       - name: Generate CycloneDX SBOM & SHA256SUMS (EU CRA Readiness)
         if: matrix.python-version == '3.11'
         run: |
           pip install cyclonedx-bom
           cyclonedx-py environment -o batchseal-sbom.cdx.json
-          sha256sum batchseal/**/*.py pyproject.toml batchseal-sbom.cdx.json > SHA256SUMS.txt
+          sha256sum batchseal/*.py batchseal/*/*.py web_inspector/index.html pyproject.toml batchseal-sbom.cdx.json > SHA256SUMS.txt
 
       - name: Upload SBOM & Checksums artifact
         if: matrix.python-version == '3.11'

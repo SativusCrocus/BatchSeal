@@ -1,4 +1,5 @@
 """Cryptographic primitives: canonical JSON, SHA-256, Ed25519, and HMAC-SHA256 account blinding."""
+from __future__ import annotations
 
 import base64
 import hashlib
@@ -16,10 +17,7 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import (
 
 
 def canonical_json(obj: Any) -> bytes:
-    """Deterministic UTF-8 canonical JSON serialization for signing and hashing."""
-    return json.dumps(
-        obj, sort_keys=True, separators=(",", ":"), ensure_ascii=True
-    ).encode("utf-8")
+    return json.dumps(obj, sort_keys=True, separators=(",", ":"), ensure_ascii=True).encode("utf-8")
 
 
 def sha256_hex(data: bytes) -> str:
@@ -53,10 +51,7 @@ def verify_signature(pub_b64: str, payload: Any, sig_b64: str) -> bool:
         return False
 
 
-def blind_account(
-    org_hmac_key: bytes, rail: str, bank_id: str, account_id: str
-) -> str:
-    """Irreversible keyed HMAC-SHA256 fingerprint; eliminates raw account storage on disk."""
+def blind_account(org_hmac_key: bytes, rail: str, bank_id: str, account_id: str) -> str:
     clean_bank = re.sub(r"[^A-Z0-9:]", "", bank_id.strip().upper())
     clean_acct = re.sub(r"[^A-Z0-9]", "", account_id.strip().upper())
     canon = f"{rail.upper()}|{clean_bank}|{clean_acct}"

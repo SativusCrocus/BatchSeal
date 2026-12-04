@@ -1,4 +1,5 @@
 """XXE-hardened dual-mode ISO 20022 pain.001 parser (EU IBAN + UK non-IBAN GBDSC)."""
+from __future__ import annotations
 
 from decimal import Decimal, InvalidOperation
 from typing import List, Optional, Tuple
@@ -36,10 +37,7 @@ def _find_path(elem, *path: str):
 
 
 def extract_pain001_creditor_account(
-    tx,
-    seq: int,
-    uk_modulus_table: Optional[List[Tuple[int, int, str, List[int]]]],
-    structural_errors: List[str],
+    tx, seq: int, uk_modulus_table, structural_errors: List[str]
 ) -> Tuple[str, str]:
     iban_el = _find_path(tx, "CdtrAcct", "Id", "IBAN")
     othr_acct_el = _find_path(tx, "CdtrAcct", "Id", "Othr", "Id")
@@ -142,20 +140,11 @@ def parse_iso20022_pain001(
             bank_id, acct_id = extract_pain001_creditor_account(tx, seq, uk_modulus_table, structural_errors)
 
             entries.append(PaymentEntry(
-                rail="ISO20022_PAIN001",
-                batch_id=batch_id,
-                entry_index=seq,
-                sec_or_scheme=scheme,
-                entry_description=e2e,
-                direction="CREDIT",
-                payee_id=payee_id,
-                payee_name=payee_name,
-                bank_id=bank_id,
-                account_id=acct_id,
-                amount_minor=amt_minor,
-                currency=ccy,
-                effective_date=eff_date,
-                trace_or_e2e_id=e2e,
+                rail="ISO20022_PAIN001", batch_id=batch_id, entry_index=seq,
+                sec_or_scheme=scheme, entry_description=e2e, direction="CREDIT",
+                payee_id=payee_id, payee_name=payee_name, bank_id=bank_id,
+                account_id=acct_id, amount_minor=amt_minor, currency=ccy,
+                effective_date=eff_date, trace_or_e2e_id=e2e,
             ))
 
     if hdr_tx_count is not None and hdr_tx_count != calc_tx_count:

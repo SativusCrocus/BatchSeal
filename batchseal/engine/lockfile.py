@@ -1,4 +1,5 @@
 """Dual-signed, SHA-256 hash-chained, zero-plaintext PayeeLockfile with ROTATE_KEY support."""
+from __future__ import annotations
 
 import json
 from pathlib import Path
@@ -8,20 +9,13 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
 from batchseal.crypto.keystore import create_proposal, verify_proposal
 from batchseal.crypto.primitives import (
-    blind_account,
-    canonical_json,
-    mask_account,
-    public_key_b64,
-    sha256_hex,
-    sign_payload,
-    verify_signature,
+    blind_account, canonical_json, mask_account, public_key_b64,
+    sha256_hex, sign_payload, verify_signature,
 )
 from batchseal.parsers.checksums import name_skeleton
 
 
 class PayeeLockfile:
-    """Append-only, dual-signed payee integrity state machine."""
-
     def __init__(
         self,
         org_name: str,
@@ -68,34 +62,21 @@ class PayeeLockfile:
         return "0" * 64 if not self.data["events"] else self.data["events"][-1]["event_hash"]
 
     def current_keys(self) -> Tuple[str, str]:
-        """Return the active (maker_pubkey, approver_pubkey) after replaying any ROTATE_KEY events."""
         m_pub = self.data["maker_pubkey"]
         a_pub = self.data["approver_pubkey"]
         for ev in self.data.get("events", []):
             body = ev.get("body", {})
             if body.get("action") == "ROTATE_KEY":
-                role = body.get("rotated_role")
-                new_pub = body.get("new_pubkey")
-                if role == "MAKER" and new_pub:
-                    m_pub = new_pub
-                elif role == "APPROVER" and new_pub:
-                    a_pub = new_pub
+                if body.get("rotated_role") == "MAKER" and body.get("new_pubkey"):
+                    m_pub = body["new_pubkey"]
+                elif body.get("rotated_role") == "APPROVER" and body.get("new_pubkey"):
+                    a_pub = body["new_pubkey"]
         return m_pub, a_pub
 
     def build_upsert_body(
-        self,
-        *,
-        payee_id: str,
-        payee_name: str,
-        rail: str,
-        bank_id: str,
-        account_id: str,
-        historical_amounts_minor: List[int],
-        last_paid_date: str,
-        oob_method: str,
-        oob_verifier: str,
-        oob_note: str,
-        timestamp: str,
+        self, *, payee_id: str, payee_name: str, rail: str, bank_id: str, account_id: str,
+        historical_amounts_minor: List[int], last_paid_date: str,
+        oob_method: str, oob_verifier: str, oob_note: str, timestamp: str,
     ) -> dict:
         return {
             "seq": len(self.data["events"]) + 1,
@@ -114,42 +95,21 @@ class PayeeLockfile:
         }
 
     def propose_payee_update(
-        self,
-        *,
-        maker_priv: Ed25519PrivateKey,
-        payee_id: str,
-        payee_name: str,
-        rail: str,
-        bank_id: str,
-        account_id: str,
-        historical_amounts_minor: List[int],
-        last_paid_date: str,
-        oob_method: str,
-        oob_verifier: str,
-        oob_note: str,
-        timestamp: str,
+        self, *, maker_priv: Ed25519PrivateKey, payee_id: str, payee_name: str, rail: str,
+        bank_id: str, account_id: str, historical_amounts_minor: List[int], last_paid_date: str,
+        oob_method: str, oob_verifier: str, oob_note: str, timestamp: str,
     ) -> dict:
-        """Step 1 (Maker device): create a blinded .proposal.json with zero raw account numbers."""
         active_maker, _ = self.current_keys()
         if public_key_b64(maker_priv) != active_maker:
             raise PermissionError("DUAL_CONTROL_VIOLATION: Invalid Maker key.")
         body = self.build_upsert_body(
-            payee_id=payee_id,
-            payee_name=payee_name,
-            rail=rail,
-            bank_id=bank_id,
-            account_id=account_id,
-            historical_amounts_minor=historical_amounts_minor,
-            last_paid_date=last_paid_date,
-            oob_method=oob_method,
-            oob_verifier=oob_verifier,
-            oob_note=oob_note,
-            timestamp=timestamp,
+            payee_id=payee_id, payee_name=payee_name, rail=rail, bank_id=bank_id, account_id=account_id,
+            historical_amounts_minor=historical_amounts_minor, last_paid_date=last_paid_date,
+            oob_method=oob_method, oob_verifier=oob_verifier, oob_note=oob_note, timestamp=timestamp,
         )
         return create_proposal(maker_priv, body)
 
     def approve_proposal(self, proposal: dict, approver_priv: Ed25519PrivateKey) -> str:
-        """Step 2 (Approver device): verify Maker signature and countersign to append to lockfile."""
         active_maker, active_approver = self.current_keys()
         a_pub = public_key_b64(approver_priv)
         if a_pub != active_approver or a_pub == active_maker:
@@ -170,55 +130,28 @@ class PayeeLockfile:
         return event_hash
 
     def enroll_or_update_payee(
-        self,
-        *,
-        maker_priv: Ed25519PrivateKey,
-        approver_priv: Ed25519PrivateKey,
-        payee_id: str,
-        payee_name: str,
-        rail: str,
-        bank_id: str,
-        account_id: str,
-        historical_amounts_cents: List[int],
-        last_paid_date: str,
-        oob_method: str,
-        oob_verifier: str,
-        oob_note: str,
-        timestamp: str,
+        self, *, maker_priv: Ed25519PrivateKey, approver_priv: Ed25519PrivateKey,
+        payee_id: str, payee_name: str, rail: str, bank_id: str, account_id: str,
+        historical_amounts_cents: List[int], last_paid_date: str,
+        oob_method: str, oob_verifier: str, oob_note: str, timestamp: str,
     ) -> str:
-        """Direct dual-signed enrollment convenience wrapper (validates distinct Maker and Approver keys)."""
         active_maker, active_approver = self.current_keys()
-        m_pub = public_key_b64(maker_priv)
-        a_pub = public_key_b64(approver_priv)
+        m_pub, a_pub = public_key_b64(maker_priv), public_key_b64(approver_priv)
         if m_pub != active_maker or a_pub != active_approver or m_pub == a_pub:
             raise PermissionError("DUAL_CONTROL_VIOLATION: Invalid or identical Maker/Approver keys.")
         proposal = self.propose_payee_update(
-            maker_priv=maker_priv,
-            payee_id=payee_id,
-            payee_name=payee_name,
-            rail=rail,
-            bank_id=bank_id,
-            account_id=account_id,
-            historical_amounts_minor=historical_amounts_cents,
-            last_paid_date=last_paid_date,
-            oob_method=oob_method,
-            oob_verifier=oob_verifier,
-            oob_note=oob_note,
-            timestamp=timestamp,
+            maker_priv=maker_priv, payee_id=payee_id, payee_name=payee_name, rail=rail,
+            bank_id=bank_id, account_id=account_id, historical_amounts_minor=historical_amounts_cents,
+            last_paid_date=last_paid_date, oob_method=oob_method, oob_verifier=oob_verifier,
+            oob_note=oob_note, timestamp=timestamp,
         )
         return self.approve_proposal(proposal, approver_priv)
 
     def rotate_key(
-        self,
-        *,
-        rotated_role: str,
-        new_pubkey: str,
-        admin_recovery_priv: Ed25519PrivateKey,
-        surviving_priv: Ed25519PrivateKey,
-        reason: str,
-        timestamp: str,
+        self, *, rotated_role: str, new_pubkey: str,
+        admin_recovery_priv: Ed25519PrivateKey, surviving_priv: Ed25519PrivateKey,
+        reason: str, timestamp: str,
     ) -> str:
-        """Offline key-rotation ceremony requiring Admin Recovery Key + surviving keyholder."""
         if rotated_role not in ("MAKER", "APPROVER"):
             raise ValueError("rotated_role must be MAKER or APPROVER")
         admin_pub = self.data.get("admin_recovery_pubkey")
@@ -227,12 +160,10 @@ class PayeeLockfile:
         active_maker, active_approver = self.current_keys()
         surviving_role = "APPROVER" if rotated_role == "MAKER" else "MAKER"
         expected_surviving = active_approver if surviving_role == "APPROVER" else active_maker
-        surviving_pub = public_key_b64(surviving_priv)
-        if surviving_pub != expected_surviving:
+        if public_key_b64(surviving_priv) != expected_surviving:
             raise PermissionError(f"SURVIVING_KEY_INVALID: Expected active {surviving_role} key.")
         if new_pubkey in (expected_surviving, admin_pub):
             raise ValueError("DUAL_CONTROL_VIOLATION: New key must be distinct from surviving and admin keys.")
-
         body = {
             "seq": len(self.data["events"]) + 1,
             "prev_hash": self.head_hash(),
@@ -259,7 +190,6 @@ class PayeeLockfile:
         admin_pub = self.data.get("admin_recovery_pubkey", "")
         if not m_pub or not a_pub or m_pub == a_pub:
             return False, ["LOCKFILE_DUAL_CONTROL_KEYS_INVALID"]
-
         expected_prev = "0" * 64
         for idx, ev in enumerate(self.data.get("events", []), 1):
             body = ev.get("body", {})
@@ -270,9 +200,7 @@ class PayeeLockfile:
             recomputed = sha256_hex(canonical_json(body))
             if recomputed != ev.get("event_hash"):
                 errors.append(f"LOCKFILE_BODY_MODIFIED_AT_{idx}")
-
-            action = body.get("action", "UPSERT_PAYEE")
-            if action == "ROTATE_KEY":
+            if body.get("action", "UPSERT_PAYEE") == "ROTATE_KEY":
                 surviving_role = body.get("surviving_role", "")
                 expected_surv = a_pub if surviving_role == "APPROVER" else m_pub
                 if not admin_pub or not verify_signature(admin_pub, {"event_hash": recomputed, "role": "ADMIN_RECOVERY"}, ev.get("admin_sig", "")):
@@ -291,7 +219,6 @@ class PayeeLockfile:
                 if not verify_signature(a_pub, {"event_hash": recomputed, "role": "APPROVER"}, ev.get("approver_sig", "")):
                     errors.append(f"LOCKFILE_APPROVER_SIG_INVALID_AT_{idx}")
             expected_prev = recomputed
-
         return (len(errors) == 0), errors
 
     def materialized_state(self):

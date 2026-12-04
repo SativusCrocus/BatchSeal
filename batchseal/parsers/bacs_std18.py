@@ -1,4 +1,5 @@
 """UK Bacs Standard 18 parser (80-byte labels, 100/106-byte data, CONTRA filtering, BYO modulus)."""
+from __future__ import annotations
 
 from typing import List, Optional, Tuple
 
@@ -14,7 +15,6 @@ def parse_uk_bacs_std18(
 ) -> ParsedPaymentFile:
     file_hash = sha256_hex(raw_bytes)
     structural_errors: List[str] = []
-    rail_warnings: List[str] = []
     entries: List[PaymentEntry] = []
 
     try:
@@ -76,7 +76,6 @@ def parse_uk_bacs_std18(
                 structural_errors.append(f"BACS_UNKNOWN_TX_CODE_LINE_{idx}: {tx_code}")
                 continue
 
-            # Exclude self-balancing contra from payee verification after counting toward UTL1
             if user_ref.upper() == "CONTRA" and dest_sc == orig_sc and dest_acct == orig_acct:
                 continue
 
@@ -87,24 +86,15 @@ def parse_uk_bacs_std18(
             payee_seq += 1
             scheme = "FPS_STD18" if work_code.startswith("2 FPS") else "BACS_STD18"
             entries.append(PaymentEntry(
-                rail="UK_BACS_STD18",
-                batch_id=serial_num,
-                entry_index=payee_seq,
-                sec_or_scheme=f"{scheme}:{tx_code}",
-                entry_description=free_fmt.strip() or user_name,
-                direction=direction,
-                payee_id=user_ref,
-                payee_name=dest_name,
-                bank_id=dest_sc,
-                account_id=dest_acct,
-                amount_minor=amt_pence,
-                currency="GBP",
-                effective_date=proc_date,
-                trace_or_e2e_id=user_ref,
+                rail="UK_BACS_STD18", batch_id=serial_num, entry_index=payee_seq,
+                sec_or_scheme=f"{scheme}:{tx_code}", entry_description=free_fmt.strip() or user_name,
+                direction=direction, payee_id=user_ref, payee_name=dest_name,
+                bank_id=dest_sc, account_id=dest_acct, amount_minor=amt_pence,
+                currency="GBP", effective_date=proc_date, trace_or_e2e_id=user_ref,
             ))
 
     for lbl, seen in flags.items():
         if not seen:
             structural_errors.append(f"BACS_MISSING_LABEL_{lbl}")
 
-    return ParsedPaymentFile("UK_BACS_STD18", file_hash, entries, structural_errors, rail_warnings)
+    return ParsedPaymentFile("UK_BACS_STD18", file_hash, entries, structural_errors, [])

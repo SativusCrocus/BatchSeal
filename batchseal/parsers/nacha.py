@@ -1,4 +1,5 @@
 """Strict 94-character US ANSI/Nacha ACH parser with March 20, 2026 descriptor linter."""
+from __future__ import annotations
 
 import datetime
 from typing import List
@@ -100,20 +101,11 @@ def parse_nacha(raw_bytes: bytes, **_) -> ParsedPaymentFile:
             entry_seq += 1
 
             entries.append(PaymentEntry(
-                rail="NACHA",
-                batch_id=current_batch["batch_num"],
-                entry_index=entry_seq,
-                sec_or_scheme=current_batch["sec"],
-                entry_description=current_batch["desc"],
-                direction=direction,
-                payee_id=indiv_id,
-                payee_name=indiv_name,
-                bank_id=routing_9,
-                account_id=acct,
-                amount_minor=amt_cents,
-                currency="USD",
-                effective_date=current_batch["eff_iso"],
-                trace_or_e2e_id=trace,
+                rail="NACHA", batch_id=current_batch["batch_num"], entry_index=entry_seq,
+                sec_or_scheme=current_batch["sec"], entry_description=current_batch["desc"],
+                direction=direction, payee_id=indiv_id, payee_name=indiv_name,
+                bank_id=routing_9, account_id=acct, amount_minor=amt_cents,
+                currency="USD", effective_date=current_batch["eff_iso"], trace_or_e2e_id=trace,
             ))
         elif rtype == "7":
             batch_entry_count += 1

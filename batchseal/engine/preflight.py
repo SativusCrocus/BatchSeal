@@ -1,4 +1,5 @@
 """10-rule deterministic rail-agnostic pre-flight verification engine (R01-R10)."""
+from __future__ import annotations
 
 import datetime
 import statistics
@@ -28,37 +29,16 @@ def run_batchseal_preflight(
     findings: List[Finding] = []
     prior_obligations = prior_batch_obligations or set()
 
-    # R10: Fail closed immediately if lockfile signature chain is broken
     ok_lock, lock_errs = lockfile.verify_integrity()
     if not ok_lock:
         for e in lock_errs:
             findings.append(Finding("R10_LOCKFILE_TAMPER_FAIL_CLOSED", "CRITICAL", None, "SYSTEM", e))
-        return PreFlightReport(
-            "BLOCK_FAIL_CLOSED",
-            rail,
-            sha256_hex(raw_bytes),
-            lockfile.head_hash(),
-            0,
-            0,
-            0,
-            findings,
-            (time.perf_counter() - t0) * 1000.0,
-        )
+        return PreFlightReport("BLOCK_FAIL_CLOSED", rail, sha256_hex(raw_bytes), lockfile.head_hash(), 0, 0, 0, findings, (time.perf_counter() - t0) * 1000.0)
 
     parser = PARSERS.get(rail)
     if parser is None:
         findings.append(Finding("R09_STRUCTURAL_INTEGRITY", "CRITICAL", None, "FILE", f"UNSUPPORTED_RAIL: {rail}"))
-        return PreFlightReport(
-            "BLOCK_FAIL_CLOSED",
-            rail,
-            sha256_hex(raw_bytes),
-            lockfile.head_hash(),
-            0,
-            0,
-            0,
-            findings,
-            (time.perf_counter() - t0) * 1000.0,
-        )
+        return PreFlightReport("BLOCK_FAIL_CLOSED", rail, sha256_hex(raw_bytes), lockfile.head_hash(), 0, 0, 0, findings, (time.perf_counter() - t0) * 1000.0)
 
     parsed = parser(raw_bytes, uk_modulus_table=uk_modulus_table)
     for err in parsed.structural_errors:
@@ -93,19 +73,13 @@ def run_batchseal_preflight(
         if matched_via_homoglyph_id_swap:
             if matched_rec["account_fingerprint"] != fp or (pid and pid != matched_rec["payee_id"]):
                 findings.append(Finding(
-                    "R04_HOMOGLYPH_LOOKALIKE_PAYEE",
-                    "CRITICAL",
-                    entry.entry_index,
-                    entry.payee_name,
+                    "R04_HOMOGLYPH_LOOKALIKE_PAYEE", "CRITICAL", entry.entry_index, entry.payee_name,
                     f"Unenrolled ID '{pid}' with name '{entry.payee_name}' collides with locked payee '{matched_rec['payee_name']}'.",
                 ))
         elif matched_rec is not None:
             if matched_rec["account_fingerprint"] != fp:
                 findings.append(Finding(
-                    "R01_ACCOUNT_CHANGED",
-                    "CRITICAL",
-                    entry.entry_index,
-                    entry.payee_name,
+                    "R01_ACCOUNT_CHANGED", "CRITICAL", entry.entry_index, entry.payee_name,
                     f"Bank account CHANGED vs signed lockfile (locked={matched_rec['account_masked']}, batch={mask_account(entry.account_id)}).",
                 ))
             hist = matched_rec.get("historical_amounts_cents", [])
@@ -113,21 +87,15 @@ def run_batchseal_preflight(
                 med, hmax = statistics.median(hist), max(hist)
                 if entry.amount_minor > max(med * 3.0, hmax * 1.5) or entry.amount_minor > hard_cap_cents:
                     findings.append(Finding(
-                        "R05_AMOUNT_OUTLIER",
-                        "HIGH",
-                        entry.entry_index,
-                        entry.payee_name,
-                        f"Amount {entry.currency} {entry.amount_minor/100:,.2f} exceeds baseline (median={med/100:,.2f}, max={hmax/100:,.2f}).",
+                        "R05_AMOUNT_OUTLIER", "HIGH", entry.entry_index, entry.payee_name,
+                        f"Amount {entry.currency} {entry.amount_minor/100:,.2f} exceeds baseline.",
                     ))
             last_dt_str = matched_rec.get("last_paid_date", "")
             if last_dt_str:
                 days_idle = (eval_dt - datetime.date.fromisoformat(last_dt_str)).days
                 if days_idle > dormancy_days:
                     findings.append(Finding(
-                        "R08_DORMANT_REACTIVATION",
-                        "MEDIUM",
-                        entry.entry_index,
-                        entry.payee_name,
+                        "R08_DORMANT_REACTIVATION", "MEDIUM", entry.entry_index, entry.payee_name,
                         f"Payee dormant for {days_idle} days (last paid {last_dt_str}).",
                     ))
         else:
@@ -142,26 +110,17 @@ def run_batchseal_preflight(
                     break
             if lookalike_hit:
                 findings.append(Finding(
-                    "R04_HOMOGLYPH_LOOKALIKE_PAYEE",
-                    "CRITICAL",
-                    entry.entry_index,
-                    entry.payee_name,
+                    "R04_HOMOGLYPH_LOOKALIKE_PAYEE", "CRITICAL", entry.entry_index, entry.payee_name,
                     f"Unenrolled payee '{entry.payee_name}' closely impersonates locked payee '{lookalike_hit}'.",
                 ))
             else:
                 findings.append(Finding(
-                    "R02_UNVERIFIED_NEW_PAYEE",
-                    "HIGH",
-                    entry.entry_index,
-                    entry.payee_name,
+                    "R02_UNVERIFIED_NEW_PAYEE", "HIGH", entry.entry_index, entry.payee_name,
                     f"First-time payee '{entry.payee_name}' ({mask_account(entry.account_id)}) not enrolled.",
                 ))
             if entry.amount_minor > hard_cap_cents:
                 findings.append(Finding(
-                    "R05_AMOUNT_OUTLIER",
-                    "HIGH",
-                    entry.entry_index,
-                    entry.payee_name,
+                    "R05_AMOUNT_OUTLIER", "HIGH", entry.entry_index, entry.payee_name,
                     f"New payee amount {entry.currency} {entry.amount_minor/100:,.2f} exceeds hard cap.",
                 ))
 
@@ -169,10 +128,7 @@ def run_batchseal_preflight(
         other_locked = set(locked_by_fp.get(fp, [])) - {canonical_key}
         if other_locked:
             findings.append(Finding(
-                "R03_MULE_SHARED_ACCOUNT",
-                "CRITICAL",
-                entry.entry_index,
-                entry.payee_name,
+                "R03_MULE_SHARED_ACCOUNT", "CRITICAL", entry.entry_index, entry.payee_name,
                 f"Account ({mask_account(entry.account_id)}) collides with distinct locked payee(s): {sorted(other_locked)}.",
             ))
 
@@ -180,10 +136,7 @@ def run_batchseal_preflight(
         if ob_key in batch_seen_obligations or ob_key in prior_obligations:
             scope = "INTRA-BATCH" if ob_key in batch_seen_obligations else "CROSS-BATCH"
             findings.append(Finding(
-                "R07_DUPLICATE_OBLIGATION",
-                "HIGH",
-                entry.entry_index,
-                entry.payee_name,
+                "R07_DUPLICATE_OBLIGATION", "HIGH", entry.entry_index, entry.payee_name,
                 f"{scope} duplicate obligation for '{entry.payee_name}' {entry.currency} {entry.amount_minor/100:,.2f}.",
             ))
         batch_seen_obligations.add(ob_key)
@@ -192,10 +145,7 @@ def run_batchseal_preflight(
     for fp, pkeys in batch_fp_to_payees.items():
         if len(pkeys) > 1:
             findings.append(Finding(
-                "R03_MULE_SHARED_ACCOUNT",
-                "CRITICAL",
-                None,
-                ", ".join(sorted(pkeys)),
+                "R03_MULE_SHARED_ACCOUNT", "CRITICAL", None, ", ".join(sorted(pkeys)),
                 f"Intra-batch mule collision: {len(pkeys)} distinct payees route to identical account fp {fp[:12]}...",
             ))
 
@@ -204,27 +154,15 @@ def run_batchseal_preflight(
             amts = [a for _, a, _ in items]
             if all(a < dual_approval_threshold_cents for a in amts) and sum(amts) >= dual_approval_threshold_cents:
                 findings.append(Finding(
-                    "R06_SPLIT_PAYMENT_EVASION",
-                    "HIGH",
-                    items[0][0],
-                    items[0][2],
+                    "R06_SPLIT_PAYMENT_EVASION", "HIGH", items[0][0], items[0][2],
                     f"Split-payment structuring: {len(items)} sub-threshold entries sum to {sum(amts)/100:,.2f}.",
                 ))
 
     severities = {f.severity for f in findings}
-    decision = (
-        "BLOCK_FAIL_CLOSED"
-        if "CRITICAL" in severities
-        else ("HOLD_FOR_APPROVAL" if severities else "PASS")
-    )
+    decision = "BLOCK_FAIL_CLOSED" if "CRITICAL" in severities else ("HOLD_FOR_APPROVAL" if severities else "PASS")
     return PreFlightReport(
-        decision=decision,
-        rail=rail,
-        file_sha256=parsed.file_sha256,
-        lockfile_head_hash=lockfile.head_hash(),
-        entry_count=len(parsed.entries),
-        total_credit_minor=total_cred,
-        total_debit_minor=total_deb,
-        findings=findings,
-        elapsed_ms=(time.perf_counter() - t0) * 1000.0,
+        decision=decision, rail=rail, file_sha256=parsed.file_sha256,
+        lockfile_head_hash=lockfile.head_hash(), entry_count=len(parsed.entries),
+        total_credit_minor=total_cred, total_debit_minor=total_deb,
+        findings=findings, elapsed_ms=(time.perf_counter() - t0) * 1000.0,
     )
