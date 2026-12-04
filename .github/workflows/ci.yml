@@ -1,0 +1,52 @@
+name: BatchSeal CI & CRA SBOM
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+jobs:
+  test-and-sbom:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.10", "3.11", "3.12"]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Install audited dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e .
+
+      - name: Run 28-scenario multi-rail benchmark & security assertions
+        run: |
+          PYTHONPATH=. python3 tests/test_batchseal.py
+
+      - name: Generate CycloneDX SBOM & SHA256SUMS (EU CRA Readiness)
+        if: matrix.python-version == '3.11'
+        run: |
+          pip install cyclonedx-bom
+          cyclonedx-py environment -o batchseal-sbom.cdx.json
+          sha256sum batchseal/**/*.py pyproject.toml batchseal-sbom.cdx.json > SHA256SUMS.txt
+
+      - name: Upload SBOM & Checksums artifact
+        if: matrix.python-version == '3.11'
+        uses: actions/upload-artifact@v4
+        with:
+          name: batchseal-cra-sbom-and-checksums
+          path: |
+            batchseal-sbom.cdx.json
+            SHA256SUMS.txt

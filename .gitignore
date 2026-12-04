@@ -1,0 +1,11 @@
+__pycache__/
+*.py[cod]
+*.egg-info/
+dist/
+build/
+.venv/
+venv/
+*.key.json
+payees.lock.json
+batch_history.json
+.DS_Store
