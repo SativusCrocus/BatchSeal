@@ -92,3 +92,19 @@ The archive is designed to allow offline integrity checks of the manifest, liste
 
 
 > Use synthetic data for evaluation. See the [security boundaries](../README.md#security-boundary) before operational use.
+
+## 9. Try a synthetic UK bank CSV
+
+```bash
+python scripts/generate_demo_fixtures.py --out-dir demo_run
+batchseal inspect demo_run/demo_uk_bankline.txt --rail UK_CSV_NATWEST_BANKLINE
+batchseal validate demo_run/demo_uk_bankline.txt --rail UK_CSV_NATWEST_BANKLINE
+```
+
+Use explicit profile selection for Barclays.Net, Lloyds, HSBCnet and Santander. Do not rely on CSV auto-detection to identify those layouts. Complete bank-specific validation requires genuine, authorised format specifications and modulus data. The fixture generator produces synthetic payment files only.
+
+## 10. Practice vault manager
+
+The [Python API](../batchseal/engine/practice.py) provisions separate per-client vault directories, three role keys and independently generated HMAC keys. Its default client count cap is 25. This is a library-level component; the archive does not include a full practice management UI or CLI command.
+
+Use synthetic client names and controlled local directories for testing. Client isolation does not establish secure operating-system separation.

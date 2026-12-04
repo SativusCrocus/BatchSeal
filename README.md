@@ -1,23 +1,37 @@
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="./assets/wordmark-dark.svg">
-  <img src="./assets/wordmark-light.svg" alt="BatchSeal — Payment file integrity" width="420">
+  <source media="(prefers-color-scheme: dark)" srcset="./assets/cover-dark.svg">
+  <img src="./assets/cover-light.svg" alt="BatchSeal v0.4.0 — Verify before money moves. Cryptographic payment file verification, signed payee state, verifiable audit evidence." width="100%">
 </picture>
 
-# Verify the payment file, not just its format.
+<div align="center">
 
-**BatchSeal is a local cryptographic verification gate for outbound payment batches.** It checks the file against a signed beneficiary registry, flags suspicious changes, and produces audit evidence bound to the exact bytes being reviewed.
+**A local-first verification gate for outbound payment batches.**
 
-`v0.3.0` &nbsp;·&nbsp; `Python 3.10+` &nbsp;·&nbsp; [Apache-2.0](./LICENSE) &nbsp;·&nbsp; Security prototype
+[Quick start](#quick-start) &nbsp;·&nbsp; [v0.4.0 release](#new-in-v040) &nbsp;·&nbsp; [Protocol](./docs/protocol.md) &nbsp;·&nbsp; [CLI guide](./docs/usage.md) &nbsp;·&nbsp; [Security](#security-boundary)
 
-[Quick start](#quick-start) · [Verification mechanism](#verification-mechanism) · [Formats](#payment-formats) · [Security boundary](#security-boundary) · [CLI reference](./docs/usage.md)
+`v0.4.0` &nbsp; `Python 3.10+` &nbsp; [Apache 2.0](./LICENSE) &nbsp; `Security prototype`
+
+</div>
 
 ---
 
-A syntactically valid payment file can still contain a substituted bank account. Traditional format checks cannot establish that the destination is the previously approved beneficiary.
+## The payment integrity gap
 
-**BatchSeal compares what was exported with what was approved.** It operates immediately before release, without connecting to a bank, moving funds, or requiring bank credentials.
+A payment file can pass format checks while still directing money to a substituted account. **BatchSeal compares the file being released against signed, previously approved payee state**, not just the structure of the file.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="./assets/account-substitution-dark.svg">
+  <img src="./assets/account-substitution-light.svg" alt="Illustrative synthetic account substitution: the approved payee and the payment batch have the same supplier ID, but different masked accounts. R01_ACCOUNT_CHANGED blocks the payment batch." width="100%">
+</picture>
+
+The example illustrates the R01 account-fingerprint comparison. A critical finding produces `BLOCK_FAIL_CLOSED`; the operator must enforce that decision before uploading to a bank.
+
+No bank credentials, custody of funds or remote payment-file upload are required by the local core.
 
 ## Quick start
+
+<details open>
+<summary><strong>Install from source</strong></summary>
 
 ```bash
 git clone https://github.com/SativusCrocus/BatchSeal.git
@@ -25,126 +39,99 @@ cd BatchSeal
 python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install -e .
+```
+
+</details>
+
+**Try it with synthetic files.**
+
+```bash
+python scripts/generate_demo_fixtures.py --out-dir demo_run
+batchseal inspect demo_run/demo_clean_vendor.ach
 batchseal ui
 ```
 
-Open **http://127.0.0.1:8765** for the local desktop interface. Use synthetic payment files for evaluation. The [CLI walkthrough](./docs/usage.md) covers registry creation, pre-flight, dual approval, certificates and annual evidence packs.
+Open the local interface at **http://127.0.0.1:8765**. For a demonstration of payee enrolment, verification, change approval and signed evidence export, see the [step-by-step CLI guide](./docs/usage.md).
 
-## Verification mechanism
+## New in v0.4.0
+
+| Advancement | Implementation |
+| :--- | :--- |
+| **Five UK bank CSV adapters** | NatWest Bankline, Barclays.Net, Lloyds, HSBCnet and Santander column-mapping profiles, registered alongside the existing five international format parsers. |
+| **CSV corruption checks** | Guard against merged sort-code/account strings and detect potential leading-zero loss. |
+| **Practice vault manager** | Python API to provision per-client vaults with independently generated signing keys and HMAC keys; default cap of 25 clients. |
+| **Reproducible demonstration** | Synthetic file generator and new parser / vault tests; private launch planning materials preserved in `gtm/`. |
+
+Use `--rail` to select the precise UK bank CSV profile. These adapters are not bank-certified, and the practice manager is not a complete multi-tenant application.
+
+## The verification mechanism
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="./assets/verification-dark.svg">
-  <img width="100%" src="./assets/verification-light.svg" alt="Verification boundary: outbound payment file and signed payee registry enter ten deterministic controls, yielding a pass, hold or block decision and optional signed certificate">
+  <img src="./assets/verification-light.svg" alt="The original payment file and dual-signed payee registry converge at the pre-flight engine. The engine produces a pass, hold or block decision and optional Ed25519-signed evidence." width="100%">
 </picture>
 
-The architecture separates **approved payee state**, **deterministic checks**, and **verifiable evidence**.
+| Layer | Control |
+| :--- | :--- |
+| **Bind** | Organisation-keyed HMAC-SHA256 fingerprint for each rail, bank and account combination. |
+| **Authorise** | Maker and Approver Ed25519 signatures on hash-linked payee registry changes. |
+| **Verify** | Ten deterministic checks for account substitution, new payees, shared destinations, lookalikes, amount outliers, split payments, duplicates, dormancy, format issues and registry integrity. |
+| **Seal** | Optional Ed25519 certificate binds the file SHA-256, registry head and decision. Annual evidence packs include a signed manifest. |
 
-1. **Bind** — An organisation-keyed HMAC-SHA256 fingerprint identifies a rail, bank and account combination without storing its full bank account number in the registry.
-2. **Authorise** — Distinct Maker and Approver keys sign changes to the hash-linked payee history. Encrypted keystores use Scrypt and AES-256-GCM.
-3. **Verify** — The engine checks registry integrity, payment structure, known account fingerprints and ten deterministic risk signals.
-4. **Seal** — An optional Ed25519 audit certificate records the payment file SHA-256, registry head, decision and findings summary.
+[Detailed protocol, rules and trust boundaries →](./docs/protocol.md)
 
-A valid signature establishes integrity relative to a trusted signer. It does not establish the original beneficiary's legitimacy or authorise a bank transfer.
+## Product surfaces
 
-### Decision contract
-
-| Result | Meaning | Exit |
-| :--- | :--- | ---: |
-| `PASS` | No finding under the implemented checks | 0 |
-| `HOLD_FOR_APPROVAL` | Findings require human review | 1 |
-| `BLOCK_FAIL_CLOSED` | Critical finding; do not release | 2 |
-
-## Three ways to use BatchSeal
-
-| Surface | Scope | Entry point |
+| Surface | Purpose | Launch |
 | :--- | :--- | :--- |
-| **Core CLI** | Local multi-rail inspection, signed payee registry, pre-flight, signed certificates | [CLI commands](./docs/usage.md) |
-| **Local Pro** | Loopback-only desktop interface for vaults, approvals and evidence pack export | `batchseal ui` |
-| **Browser Inspector** | Stateless client-side format checks for NACHA, Bacs and ISO 20022 | [Open source file](./web_inspector/index.html) |
+| **Core CLI** | Multi-format local inspection, registry and pre-flight verification | [CLI guide](./docs/usage.md) |
+| **Local Pro** | Loopback UI for vault setup, proposals, pre-flight and evidence pack export | `batchseal ui` |
+| **Browser inspector** | Stateless syntax checks for NACHA, Bacs and ISO 20022 | [HTML source](./web_inspector/index.html) |
+| **Practice** | Multi-client vault provisioning through a Python API | [PracticeVaultManager](./batchseal/engine/practice.py) |
 
-The browser inspector is **not** the full pre-flight engine: it does not compare payment destinations against the approved registry. Open locally in a modern browser supporting Web Crypto.
-
-### New in v0.3.0
-
-- **Annual evidence packs**: signed ZIP manifests, registry history, certificates and printable HTML summaries; independently checkable with `batchseal verify-pack`.
-- **Local desktop UI**: payment inspection, pre-flight, vault setup, maker/approver proposal flow and evidence export.
-- **Offline entitlement primitives**: local trial and Ed25519-signed grace-token validation. Live subscription-provider integration and device-limit enforcement are not implemented.
+The browser inspector is not the signed-payee verification engine. The UK CSV and practice additions are local code/API features, not a completed bank integration or practice UI. Offline licence-token primitives are present; a live billing integration is not established.
 
 ## Payment formats
 
-Five parser families span the US, UK, Europe, Australia and Canada.
+| Core payment formats | UK CSV profiles (v0.4.0) |
+| :--- | :--- |
+| NACHA ACH — US | NatWest Bankline |
+| Bacs Standard 18 — UK | Barclays.Net |
+| ISO 20022 pain.001 — UK/EU | Lloyds |
+| Direct Entry ABA — Australia | HSBCnet |
+| CPA-005 EFT — Canada | Santander |
 
-| Format | Market | Parser identifier |
-| :--- | :--- | :--- |
-| NACHA ACH | US | `NACHA` |
-| Bacs Standard 18 | UK | `UK_BACS_STD18` |
-| ISO 20022 pain.001 | UK / EU | `ISO20022_PAIN001` |
-| Direct Entry ABA | Australia | `AU_ABA` |
-| CPA-005 EFT | Canada | `CA_CPA005` |
+[Parser identifiers and UK modulus requirements →](./docs/protocol.md#payment-formats)
 
-For UK modulus validation, provide a legitimate bank-supplied `valacdos.txt` via `--valacdos`. Bundled synthetic modulus data is for testing; unlisted codes receive structural rather than complete bank-specific checks. Parser coverage must be verified against the actual bank formats in use.
-
-## Detection rules
-
-| Rule | Signal | Default handling |
-| :--- | :--- | :--- |
-| R01 | Approved account substituted | Block |
-| R02 | New or unenrolled payee | Hold |
-| R03 | Distinct beneficiaries with a shared account | Block |
-| R04 | Lookalike beneficiary identity | Block |
-| R05 | Amount outlier | Hold |
-| R06 | Split payment crossing an approval threshold | Hold |
-| R07 | Duplicate payment obligation | Hold |
-| R08 | Dormant beneficiary reactivation | Hold |
-| R09 | Format, checksum or rail-specific validation issue | Block / Hold |
-| R10 | Invalid registry signature or hash chain | Block |
-
-[Inspect the implementation →](./batchseal/engine/preflight.py)
-
-## Reproducible verification
+## Reproducibility
 
 ```bash
 python -m unittest discover -s tests -v
 sha256sum -c SHA256SUMS.txt
 ```
 
-The v0.3.0 [test suite](./tests) exercises representative synthetic multi-rail batches, account substitutions, the localhost API and evidence-pack workflow, and offline licence-token validation. The earlier v0.1.0 benchmark remains accessible in Git history; v0.3.0 does not claim the same coverage.
+The supplied tests use synthetic payment entries and cover multi-rail examples, the localhost API, evidence packs, offline licence tokens, a UK Bankline CSV corruption guard and per-client vault key separation. CI targets Python 3.10, 3.11 and 3.12 and generates a CycloneDX SBOM.
 
-CI is configured for Python 3.10, 3.11 and 3.12 and generates a CycloneDX software bill of materials on the Python 3.11 job. [Review the workflow runs](https://github.com/SativusCrocus/BatchSeal/actions).
-
-<details>
-<summary><strong>Repository map</strong></summary>
-
-```text
-batchseal/
-  parsers/       Payment rail decoding and checksums
-  crypto/        Fingerprinting, signatures, encrypted keys
-  engine/        Signed registry and pre-flight rules
-  audit/         Certificates and evidence packs
-  desktop/       Loopback-only Web UI
-  licensing/     Offline entitlement primitives
-  cli.py         Command-line entry point
-web_inspector/   Standalone browser inspector
-tests/           Synthetic regression tests
-docs/            Local usage guide
-```
-
-</details>
+[GitHub Actions](https://github.com/SativusCrocus/BatchSeal/actions) · [Test source](./tests) · [Fixture generator](./scripts/generate_demo_fixtures.py)
 
 ## Security boundary
 
 > [!IMPORTANT]
-> BatchSeal v0.3.0 is an early-stage security prototype, not an independently audited payment control or bank-certified system. Do not use real payment files until the security and integration boundaries are independently reviewed.
+> BatchSeal is an early-stage security prototype. It is not independently audited, bank-certified or a guarantee of payment authorisation or regulatory compliance. Evaluate on synthetic files only until the security and integration boundaries have been reviewed.
 
-- **Trust anchors.** Verify seed beneficiaries independently. Pin trusted approver keys and the latest registry head outside the supplied file to resist registry replacement and rollback.
-- **Release integrity.** The operator must ensure the reviewed file's exact bytes are the ones uploaded. A valid pre-flight decision alone cannot prevent a later swap or a bypassed workflow.
-- **Local does not mean secure.** Passphrases in CLI arguments, loopback API authentication and origin checks, file-path restrictions, and untrusted browser rendering require further hardening.
-- **Evidence is not a compliance guarantee.** A signed pack can support audit workflows but does not prove period completeness, legal compliance, or the authorisation of a payment.
+- Verify the initial beneficiaries independently and pin trusted public keys and the latest registry head outside the files being checked.
+- Enforce the pre-flight result and upload the exact reviewed bytes. A local checker cannot prevent a bypassed bank workflow or later file swap.
+- Harden loopback request authentication and origin checks, filesystem path handling, secret entry and untrusted browser rendering before real use. Protect local outputs and logs; CSV warnings can contain sensitive identifiers.
+- Separate practice client keys and directories do not by themselves establish secure multi-tenancy. Bank CSV layout conformance and operational controls require further testing.
 
-No cloud uploads or bank credentials are required by the local core. Protect payment files, keystores, reports and registry metadata; they are not anonymous datasets. For usage and limitations, see the [local guide](./docs/usage.md).
+[Security model and limitations](./docs/protocol.md#security-boundary)
 
 ---
 
-**BatchSeal** · Built by [Sulaiman Balogun](https://github.com/SativusCrocus).
+<div align="center">
 
-[Source](./batchseal) · [Tests](./tests) · [License](./LICENSE)
+**BatchSeal** — Payment integrity, before release.
+
+Built by [Sulaiman Balogun](https://github.com/SativusCrocus) · [Apache 2.0](./LICENSE)
+
+</div>

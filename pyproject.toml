@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "batchseal-core"
-version = "0.3.0"
-description = "Local-first, zero-custody cryptographic pre-flight verification gate for outbound ACH, Bacs, ISO 20022 pain.001, ABA, and CPA-005 payment batches."
+version = "0.4.0"
+description = "Local-first, zero-custody cryptographic pre-flight verification gate for outbound ACH, Bacs, ISO 20022 pain.001, ABA, CPA-005, and UK bank CSV payment batches."
 readme = "README.md"
 license = {text = "Apache-2.0"}
 requires-python = ">=3.10"

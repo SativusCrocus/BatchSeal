@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="341" viewBox="0 0 1120 341" role="img" aria-labelledby="title desc">
+<title id="title">Illustrative account substitution detected by BatchSeal</title>
+<desc id="desc">Two structurally plausible records have the same payee identifier but different masked accounts. BatchSeal's approved fingerprint comparison raises R01 and blocks the batch.</desc>
+<rect x="1" y="1" width="1118" height="339" rx="11" fill="#F5F4EE" stroke="#C8CDC4"/>
+<g font-family="DejaVu Sans, Arial, sans-serif">
+  <text x="28" y="31" fill="#626B67" font-family="monospace" font-size="11" font-weight="700" letter-spacing="1.5">ILLUSTRATIVE SYNTHETIC EXAMPLE</text>
+  <text x="28" y="67" fill="#181C1A" font-weight="700" font-size="25" letter-spacing="-.5">Same supplier. A different destination.</text>
+  <path d="M28 86h1064" stroke="#C8CDC4"/>
+  <g transform="translate(28 105)">
+    <text y="15" fill="#626B67" font-size="12" font-weight="700">01 / APPROVED PAYEE REGISTRY</text>
+    <rect y="27" width="515" height="113" rx="7" fill="#FCFDF9" stroke="#C8CDC4"/>
+    <g font-family="monospace" font-size="14">
+      <text x="16" y="53" fill="#626B67">payee_id</text><text x="183" y="53" fill="#181C1A">SUPPLIER-014</text>
+      <path d="M16 65h483" stroke="#C8CDC4"/>
+      <text x="16" y="85" fill="#626B67">account (masked)</text><rect x="177" y="69" width="154" height="23" rx="3" fill="#E7EED6"/>
+      <text x="183" y="85" fill="#28653D" font-weight="700">•••• 1824</text>
+      <text x="16" y="118" fill="#626B67">signature chain</text><text x="183" y="118" fill="#28653D">VALID</text>
+    </g>
+  </g>
+  <g transform="translate(576 105)">
+    <text y="15" fill="#626B67" font-size="12" font-weight="700">02 / PAYMENT BATCH UNDER REVIEW</text>
+    <rect y="27" width="516" height="113" rx="7" fill="#FCFDF9" stroke="#C8CDC4"/>
+    <g font-family="monospace" font-size="14">
+      <text x="16" y="53" fill="#626B67">payee_id</text><text x="183" y="53" fill="#181C1A">SUPPLIER-014</text>
+      <path d="M16 65h484" stroke="#C8CDC4"/>
+      <text x="16" y="85" fill="#626B67">account (masked)</text><text x="183" y="85" fill="#BD2438" font-weight="700">•••• 7369</text>
+      <text x="16" y="118" fill="#626B67">file format</text><text x="183" y="118" fill="#181C1A">VALID</text>
+    </g>
+  </g>
+  <g transform="translate(28 269)">
+    <rect width="1064" height="48" rx="5" fill="#FCFDF9" stroke="#BD2438" stroke-width="1.4"/>
+    <rect x="0" width="5" height="48" rx="2" fill="#BD2438"/>
+    <g font-family="monospace" font-weight="700">
+      <circle cx="24" cy="24" r="8" fill="none" stroke="#BD2438" stroke-width="1.7"/><path d="m20 20 8 8m0-8-8 8" stroke="#BD2438" stroke-width="1.5"/>
+      <text x="45" y="29" fill="#BD2438" font-size="14">R01_ACCOUNT_CHANGED</text>
+      <text x="1042" y="29" text-anchor="end" fill="#BD2438" font-size="14">BLOCK_FAIL_CLOSED · EXIT 2</text>
+    </g>
+    <text x="420" y="29" fill="#626B67" font-size="12">HMAC fingerprint mismatch</text>
+  </g>
+</g>
+</svg>

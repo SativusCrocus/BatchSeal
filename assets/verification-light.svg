@@ -1,78 +1,78 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1120" height="390" viewBox="0 0 1120 390" role="img" aria-labelledby="title desc">
 <title id="title">BatchSeal verification boundary</title>
 <desc id="desc">The original payment file and a dual-signed payee registry converge at the deterministic ten-rule pre-flight engine. It produces a pass, hold or block decision and can issue an approver-signed certificate referencing the file digest and registry head.</desc>
-<defs><marker id="arr" markerWidth="9" markerHeight="9" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8" fill="none" stroke="#284BDA" stroke-width="1.5"/></marker></defs>
-<rect x="1" y="1" width="1118" height="388" rx="10" fill="#FFFFFF" stroke="#CAD1DC"/>
+<defs><marker id="arr" markerWidth="9" markerHeight="9" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8" fill="none" stroke="#4F6D0D" stroke-width="1.5"/></marker></defs>
+<rect x="1" y="1" width="1118" height="388" rx="10" fill="#F5F4EE" stroke="#C8CDC4"/>
 <g font-family="Arial, Helvetica, sans-serif">
-  <g fill="#5A667A" font-family="monospace" font-weight="600" font-size="12" letter-spacing="1.5">
+  <g fill="#626B67" font-family="monospace" font-weight="600" font-size="12" letter-spacing="1.5">
     <text x="27" y="34">01 / INPUTS</text>
     <text x="395" y="34">02 / VERIFICATION</text>
     <text x="791" y="34">03 / EVIDENCE</text>
   </g>
-  <path d="M27 47H1093" fill="none" stroke="#CAD1DC"/>
-  <path d="M353 56V345M744 56V345" stroke="#CAD1DC" stroke-width="1" stroke-dasharray="3 5"/>
+  <path d="M27 47H1093" fill="none" stroke="#C8CDC4"/>
+  <path d="M353 56V345M744 56V345" stroke="#C8CDC4" stroke-width="1" stroke-dasharray="3 5"/>
   <!-- Payment file -->
   <g transform="translate(27 80)">
-    <path d="M0 0h252l26 26v89H0z" fill="#F5F7FA" stroke="#CAD1DC" stroke-width="1.4" stroke-linejoin="round"/>
-    <path d="M252 0v26h26" fill="none" stroke="#CAD1DC"/>
-    <rect x="15" y="16" width="28" height="33" rx="3" fill="none" stroke="#284BDA" stroke-width="1.9"/>
-    <path d="M22 25h14M22 32h14M22 39h9" stroke="#284BDA" stroke-width="1.6"/>
-    <text x="55" y="25" font-size="15" font-weight="700" fill="#141B2D">Outbound payment file</text>
-    <text x="55" y="43" font-size="12" fill="#5A667A">Original bytes, unchanged</text>
-    <path d="M15 59H262" stroke="#CAD1DC"/>
-    <text x="15" y="78" font-family="monospace" font-size="12" fill="#284BDA">SHA-256(file)</text>
-    <text x="15" y="98" font-size="12" fill="#5A667A">Parsed beneficiary &amp; amount</text>
+    <path d="M0 0h252l26 26v89H0z" fill="#FCFDF9" stroke="#C8CDC4" stroke-width="1.4" stroke-linejoin="round"/>
+    <path d="M252 0v26h26" fill="none" stroke="#C8CDC4"/>
+    <rect x="15" y="16" width="28" height="33" rx="3" fill="none" stroke="#4F6D0D" stroke-width="1.9"/>
+    <path d="M22 25h14M22 32h14M22 39h9" stroke="#4F6D0D" stroke-width="1.6"/>
+    <text x="55" y="25" font-size="15" font-weight="700" fill="#181C1A">Outbound payment file</text>
+    <text x="55" y="43" font-size="12" fill="#626B67">Original bytes, unchanged</text>
+    <path d="M15 59H262" stroke="#C8CDC4"/>
+    <text x="15" y="78" font-family="monospace" font-size="12" fill="#4F6D0D">SHA-256(file)</text>
+    <text x="15" y="98" font-size="12" fill="#626B67">Parsed beneficiary &amp; amount</text>
   </g>
   <!-- Registry -->
   <g transform="translate(27 220)">
-    <path d="M0 0h252l26 26v89H0z" fill="#F5F7FA" stroke="#CAD1DC" stroke-width="1.4" stroke-linejoin="round"/>
-    <path d="M252 0v26h26" fill="none" stroke="#CAD1DC"/>
-    <path d="M17 19h22v28H17zM22 26h12M22 32h12" fill="none" stroke="#284BDA" stroke-width="1.7"/>
-    <circle cx="38" cy="44" r="8" fill="#F5F7FA" stroke="#284BDA" stroke-width="1.6"/>
-    <path d="m34 44 3 3 5-6" stroke="#284BDA" stroke-width="1.6" fill="none"/>
-    <text x="55" y="25" font-size="15" font-weight="700" fill="#141B2D">payees.lock.json</text>
-    <text x="55" y="43" font-size="12" fill="#5A667A">Approved payee registry</text>
-    <path d="M15 59H262" stroke="#CAD1DC"/>
-    <text x="15" y="78" font-family="monospace" font-size="12" fill="#284BDA">head hash + signatures</text>
-    <text x="15" y="98" font-size="12" fill="#5A667A">HMAC account fingerprints</text>
+    <path d="M0 0h252l26 26v89H0z" fill="#FCFDF9" stroke="#C8CDC4" stroke-width="1.4" stroke-linejoin="round"/>
+    <path d="M252 0v26h26" fill="none" stroke="#C8CDC4"/>
+    <path d="M17 19h22v28H17zM22 26h12M22 32h12" fill="none" stroke="#4F6D0D" stroke-width="1.7"/>
+    <circle cx="38" cy="44" r="8" fill="#FCFDF9" stroke="#4F6D0D" stroke-width="1.6"/>
+    <path d="m34 44 3 3 5-6" stroke="#4F6D0D" stroke-width="1.6" fill="none"/>
+    <text x="55" y="25" font-size="15" font-weight="700" fill="#181C1A">payees.lock.json</text>
+    <text x="55" y="43" font-size="12" fill="#626B67">Approved payee registry</text>
+    <path d="M15 59H262" stroke="#C8CDC4"/>
+    <text x="15" y="78" font-family="monospace" font-size="12" fill="#4F6D0D">head hash + signatures</text>
+    <text x="15" y="98" font-size="12" fill="#626B67">HMAC account fingerprints</text>
   </g>
-  <path d="M306 137H366V177H393M306 277H366V240H393" fill="none" stroke="#284BDA" stroke-width="2" marker-end="url(#arr)"/>
+  <path d="M306 137H366V177H393M306 277H366V240H393" fill="none" stroke="#4F6D0D" stroke-width="2" marker-end="url(#arr)"/>
   <!-- Verification boundary -->
   <g transform="translate(395 91)">
-    <rect width="305" height="235" rx="6" fill="#F5F7FA" stroke="#284BDA" stroke-width="1.8"/>
-    <rect width="305" height="6" rx="3" fill="#284BDA"/>
-    <text x="19" y="35" font-family="monospace" fill="#284BDA" font-size="12" font-weight="700" letter-spacing=".6">R01–R10</text>
-    <text x="19" y="62" font-size="24" font-weight="700" fill="#141B2D">Pre-flight engine</text>
-    <path d="M19 78H286" stroke="#CAD1DC"/>
-    <g font-size="14" fill="#141B2D">
-      <text x="19" y="104" font-family="monospace" fill="#284BDA">01</text><text x="49" y="104">Verify registry chain</text>
-      <text x="19" y="134" font-family="monospace" fill="#284BDA">02</text><text x="49" y="134">Validate payment format</text>
-      <text x="19" y="164" font-family="monospace" fill="#284BDA">03</text><text x="49" y="164">Compare account fingerprints</text>
-      <text x="19" y="194" font-family="monospace" fill="#284BDA">04</text><text x="49" y="194">Apply deterministic checks</text>
+    <rect width="305" height="235" rx="6" fill="#FCFDF9" stroke="#4F6D0D" stroke-width="1.8"/>
+    <rect width="305" height="6" rx="3" fill="#4F6D0D"/>
+    <text x="19" y="35" font-family="monospace" fill="#4F6D0D" font-size="12" font-weight="700" letter-spacing=".6">R01–R10</text>
+    <text x="19" y="62" font-size="24" font-weight="700" fill="#181C1A">Pre-flight engine</text>
+    <path d="M19 78H286" stroke="#C8CDC4"/>
+    <g font-size="14" fill="#181C1A">
+      <text x="19" y="104" font-family="monospace" fill="#4F6D0D">01</text><text x="49" y="104">Verify registry chain</text>
+      <text x="19" y="134" font-family="monospace" fill="#4F6D0D">02</text><text x="49" y="134">Validate payment format</text>
+      <text x="19" y="164" font-family="monospace" fill="#4F6D0D">03</text><text x="49" y="164">Compare account fingerprints</text>
+      <text x="19" y="194" font-family="monospace" fill="#4F6D0D">04</text><text x="49" y="194">Apply deterministic checks</text>
     </g>
-    <text x="19" y="219" font-family="monospace" font-size="11" fill="#5A667A">LOCAL PROCESS / NO BANK CONNECTION</text>
+    <text x="19" y="219" font-family="monospace" font-size="11" fill="#626B67">LOCAL PROCESS / NO BANK CONNECTION</text>
   </g>
-  <path d="M700 208h65v-64h24" fill="none" stroke="#284BDA" stroke-width="2" marker-end="url(#arr)"/>
+  <path d="M700 208h65v-64h24" fill="none" stroke="#4F6D0D" stroke-width="2" marker-end="url(#arr)"/>
   <!-- Decision -->
   <g transform="translate(791 75)">
-    <text x="0" y="18" font-size="15" font-weight="700" fill="#141B2D">Decision</text>
+    <text x="0" y="18" font-size="15" font-weight="700" fill="#181C1A">Decision</text>
     <g font-family="monospace" font-size="13" font-weight="700">
-      <path d="M0 35h300" stroke="#CAD1DC"/>
-      <circle cx="6" cy="52" r="4" fill="#087952"/><text x="19" y="57" fill="#087952">PASS</text><text x="300" y="57" text-anchor="end" fill="#5A667A" font-weight="400">exit 0</text>
-      <path d="M0 67h300" stroke="#CAD1DC"/>
-      <circle cx="6" cy="84" r="4" fill="#A6630C"/><text x="19" y="89" fill="#A6630C">HOLD_FOR_APPROVAL</text><text x="300" y="89" text-anchor="end" fill="#5A667A" font-weight="400">exit 1</text>
-      <path d="M0 99h300" stroke="#CAD1DC"/>
-      <circle cx="6" cy="116" r="4" fill="#C33D4C"/><text x="19" y="121" fill="#C33D4C">BLOCK_FAIL_CLOSED</text><text x="300" y="121" text-anchor="end" fill="#5A667A" font-weight="400">exit 2</text>
-      <path d="M0 131h300" stroke="#CAD1DC"/>
+      <path d="M0 35h300" stroke="#C8CDC4"/>
+      <circle cx="6" cy="52" r="4" fill="#087952"/><text x="19" y="57" fill="#087952">PASS</text><text x="300" y="57" text-anchor="end" fill="#626B67" font-weight="400">exit 0</text>
+      <path d="M0 67h300" stroke="#C8CDC4"/>
+      <circle cx="6" cy="84" r="4" fill="#A6630C"/><text x="19" y="89" fill="#A6630C">HOLD_FOR_APPROVAL</text><text x="300" y="89" text-anchor="end" fill="#626B67" font-weight="400">exit 1</text>
+      <path d="M0 99h300" stroke="#C8CDC4"/>
+      <circle cx="6" cy="116" r="4" fill="#C33D4C"/><text x="19" y="121" fill="#C33D4C">BLOCK_FAIL_CLOSED</text><text x="300" y="121" text-anchor="end" fill="#626B67" font-weight="400">exit 2</text>
+      <path d="M0 131h300" stroke="#C8CDC4"/>
     </g>
-    <path d="M150 138v16" stroke="#284BDA" stroke-width="1.7" marker-end="url(#arr)"/>
-    <rect y="159" width="300" height="101" rx="4" fill="#E9EEFF" stroke="#284BDA" stroke-width="1.2"/>
-    <text x="14" y="181" font-family="monospace" font-size="12" font-weight="700" fill="#284BDA">batchseal.cert.v1</text>
-    <text x="14" y="200" font-size="13" font-weight="700" fill="#141B2D">Optional approver-signed evidence</text>
-    <text x="14" y="220" font-size="12" fill="#5A667A">File digest · registry head · decision</text>
-    <text x="14" y="241" font-size="12" fill="#5A667A">Ed25519 signature / offline verification</text>
+    <path d="M150 138v16" stroke="#4F6D0D" stroke-width="1.7" marker-end="url(#arr)"/>
+    <rect y="159" width="300" height="101" rx="4" fill="#E7EED6" stroke="#4F6D0D" stroke-width="1.2"/>
+    <text x="14" y="181" font-family="monospace" font-size="12" font-weight="700" fill="#4F6D0D">batchseal.cert.v1</text>
+    <text x="14" y="200" font-size="13" font-weight="700" fill="#181C1A">Optional approver-signed evidence</text>
+    <text x="14" y="220" font-size="12" fill="#626B67">File digest · registry head · decision</text>
+    <text x="14" y="241" font-size="12" fill="#626B67">Ed25519 signature / offline verification</text>
   </g>
-  <path d="M27 351H1093" stroke="#CAD1DC"/>
-  <text x="27" y="373" font-family="monospace" font-size="11" fill="#5A667A">TRUST BOUNDARY: RELEASE TO THE BANK IS AN EXTERNAL OPERATOR ACTION.</text>
+  <path d="M27 351H1093" stroke="#C8CDC4"/>
+  <text x="27" y="373" font-family="monospace" font-size="11" fill="#626B67">TRUST BOUNDARY: RELEASE TO THE BANK IS AN EXTERNAL OPERATOR ACTION.</text>
 </g>
 </svg>

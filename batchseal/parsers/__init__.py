@@ -8,6 +8,7 @@ from batchseal.parsers.checksums import (
 )
 from batchseal.parsers.nacha import parse_nacha
 from batchseal.parsers.pain001 import parse_iso20022_pain001
+from batchseal.parsers.uk_bank_csv import UK_BANK_CSV_PROFILES, make_uk_csv_parser, parse_uk_bank_csv
 
 PARSERS = {
     "NACHA": parse_nacha,
@@ -15,6 +16,7 @@ PARSERS = {
     "UK_BACS_STD18": parse_uk_bacs_std18,
     "AU_ABA": parse_au_aba,
     "CA_CPA005": parse_ca_cpa005,
+    **{profile: make_uk_csv_parser(profile) for profile in UK_BANK_CSV_PROFILES},
 }
 
 
@@ -31,4 +33,6 @@ def auto_detect_rail(raw_bytes: bytes) -> str:
         return "AU_ABA"
     if first_line.startswith(b"A") and len(first_line) == 1464:
         return "CA_CPA005"
+    if b"," in first_line:
+        return "UK_CSV_NATWEST_BANKLINE"
     return "NACHA"

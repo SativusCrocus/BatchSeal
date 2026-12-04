@@ -1,5 +1,5 @@
 """BatchSeal — Local-First Cryptographic Pre-Flight Gate for Outbound Payment Batches."""
-__version__ = "0.3.0"
+__version__ = "0.4.0"
 
 from batchseal.audit import (
     export_annual_compliance_pack, issue_audit_certificate,
