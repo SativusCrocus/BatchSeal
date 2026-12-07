@@ -11,12 +11,15 @@
   .wrap { max-width:920px; margin:0 auto; padding:44px 24px 80px; }
   .pill { display:inline-block; font-family:ui-monospace,monospace; font-size:12px; color:#0e4f4b; background:#ccfbf1; padding:4px 10px; border-radius:4px; margin-bottom:14px; }
   h1 { font-size:clamp(28px,4vw,40px); line-height:1.15; margin:0 0 12px; letter-spacing:-0.025em; }
-  .deck { font-size:17px; color:var(--muted); max-width:64ch; margin:0 0 28px; }
-  .drop { display:block; border:2px dashed var(--teal); border-radius:10px; padding:32px 24px; text-align:center; background:var(--panel); cursor:pointer; }
+  .deck { font-size:17px; color:var(--muted); max-width:64ch; margin:0 0 24px; }
+  .drop { display:block; border:2px dashed var(--teal); border-radius:10px; padding:30px 24px; text-align:center; background:var(--panel); cursor:pointer; }
   .drop:hover { background:#f0fdfa; }
   .drop input { display:none; }
+  .demo-bar { display:flex; flex-wrap:wrap; gap:10px; margin-top:14px; align-items:center; }
   .btn { display:inline-block; background:var(--teal); color:#fff; border:none; padding:10px 18px; border-radius:6px; font-weight:600; font-size:14px; cursor:pointer; text-decoration:none; }
   .btn-alt { background:var(--cobalt); }
+  .btn-ghost { background:#fff; color:var(--ink); border:1px solid var(--hair); }
+  .btn-ghost:hover { background:var(--panel); }
   .kpis { display:grid; grid-template-columns:repeat(4,1fr); gap:16px; border-top:2px solid var(--ink); border-bottom:1px solid var(--hair); padding:16px 0; margin:28px 0 20px; }
   .kpi-v { font-size:22px; font-weight:700; color:var(--ink); }
   .kpi-l { font-size:12px; color:var(--muted); }
@@ -27,47 +30,78 @@
   th, td { text-align:left; padding:9px 10px; border-bottom:1px solid var(--hair); }
   th { font-size:12px; color:var(--muted); border-bottom:2px solid var(--ink); }
   code { font-family:ui-monospace,monospace; font-size:12px; }
-  .cta { margin-top:44px; padding:28px; background:#0f172a; color:#f8fafc; border-radius:10px; }
+  .video-sec { margin-top:44px; padding-top:28px; border-top:1px solid var(--hair); }
+  .video-sec h2 { margin:0 0 8px; font-size:22px; letter-spacing:-0.02em; }
+  .video-sec p { margin:0 0 16px; color:var(--muted); font-size:14.5px; max-width:66ch; }
+  .video-sec video { width:100%; border-radius:10px; border:1px solid var(--hair); background:#0b1120; display:block; }
+  .cta { margin-top:36px; padding:28px; background:#0f172a; color:#f8fafc; border-radius:10px; }
   .cta h2 { margin:0 0 8px; font-size:21px; }
   .cta p { margin:0 0 18px; color:#cbd5e1; font-size:14.5px; max-width:66ch; }
+  .legal { margin-top:24px; font-size:12px; color:var(--muted); }
+  .table-scroll { overflow-x:auto; }
+  .reservation-note { margin:14px 0 0!important; font-size:12.5px!important; }
+  .cta .btn { margin:0 8px 8px 0; }
+  .btn:focus-visible, .drop:focus-within, video:focus-visible { outline:3px solid var(--cobalt); outline-offset:3px; }
+  .drop input { display:block; position:absolute; width:1px; height:1px; opacity:0; }
+  .demo-bar .btn { flex:0 1 auto; }
   @media (max-width:680px) { .kpis { grid-template-columns:repeat(2,1fr); } }
 </style>
 </head>
 <body>
 <div class="wrap">
-  <span class="pill">100% BROWSER-LOCAL &middot; ZERO BYTES UPLOADED &middot; VERIFY IN DEVTOOLS</span>
+  <span class="pill">BROWSER-LOCAL PAYMENT FILES &middot; ZERO FILE UPLOADS</span>
   <h1>Free Offline Nacha 2026, UK Bacs &amp; ISO 20022 Batch Inspector</h1>
-  <p class="deck">Drop any US NACHA ACH (<code>.ach</code>/<code>.txt</code>), UK Bacs Standard 18, or ISO 20022 <code>pain.001</code> XML file to verify control totals, ABA/IBAN checksums, and March 20, 2026 PAYROLL/PURCHASE descriptors right inside your browser—nothing ever leaves your computer.</p>
-
+  <p class="deck">Drop any US NACHA ACH (<code>.ach</code>/<code>.txt</code>), UK Bacs Standard 18, or ISO 20022 <code>pain.001</code> XML file for local syntax checks, ABA/IBAN checksums, a SHA-256 fingerprint and selected 2026 descriptor warnings. Payment-file contents are processed in your browser, not sent to a server.</p>
   <label class="drop" id="dropzone">
     <input type="file" id="fileInput">
     <strong>Drop a payment batch file here, or click to select</strong>
-    <p style="margin:6px 0 0;color:#475569;font-size:13.5px">Runs completely offline in JavaScript. Disconnect your Wi-Fi to verify zero network egress.</p>
+    <p style="margin:6px 0 0;color:#475569;font-size:13.5px">Payment-file checks run locally in JavaScript, including after disconnecting from Wi-Fi once the page has loaded.</p>
   </label>
-
-  <div id="results" style="display:none">
+  <div class="demo-bar">
+    <button type="button" class="btn btn-ghost" id="btnDemoNacha">Try Synthetic $15,000 BEC Demo (.ach)</button>
+    <button type="button" class="btn btn-ghost" id="btnDemoPayrollWarn">Try 2026 Payroll Descriptor Warning (.ach)</button>
+    <span style="font-size:12.5px;color:#475569">Illustrative synthetic sample data only.</span>
+  </div>
+  <div id="results" style="display:none" aria-live="polite">
     <div class="kpis">
       <div><div class="kpi-v" id="k-rail">—</div><div class="kpi-l">Detected Rail</div></div>
       <div><div class="kpi-v" id="k-count">0</div><div class="kpi-l">Payment Entries</div></div>
       <div><div class="kpi-v" id="k-cred">0.00</div><div class="kpi-l">Total Credits</div></div>
       <div><div class="kpi-v" id="k-status">—</div><div class="kpi-l">Syntax &amp; 2026 Rules</div></div>
     </div>
-    <div id="k-hash" style="font-size:12.5px;color:#475569;margin-bottom:12px"></div>
+    <div id="k-hash" style="font-size:12.5px;color:#475569;margin-bottom:12px;overflow-wrap:anywhere"></div>
     <div id="alerts"></div>
-    <table>
+    <div class="table-scroll"><table>
       <thead><tr><th>#</th><th>Payee ID</th><th>Payee Name</th><th>Masked Account</th><th>Direction</th><th>Amount</th></tr></thead>
       <tbody id="tbody"></tbody>
-    </table>
+    </table></div>
   </div>
-
-  <div class="cta">
-    <h2>Syntax validators miss 83% of BEC bank-account swaps.</h2>
-    <p>A fraudster's substituted routing or account number passes every format check above. <strong>BatchSeal Pro</strong> runs 100% locally with a dual-signed Ed25519 Payee Lockfile, zero-plaintext HMAC blinding, homoglyph/mule/structuring detection, and offline-verifiable Nacha 2026 &amp; cyber-insurance audit certificates.</p>
+  <section class="video-sec" id="demo-video">
+    <h2>90-Second Demo: Catching a $15,000 BEC Account Swap Locally</h2>
+    <p>Watch the actual synthetic $15,000 account-swap demonstration: the browser inspector reports CLEAN, the local cryptographic pre-flight blocks it (observed engine time 1.81 ms), and the clean file produces an offline-verifiable Ed25519 audit certificate. Timing varies by system.</p>
+    <video controls preload="metadata" playsinline poster="demo-poster.jpg" src="batchseal_90s_demo.mp4">
+      Your browser does not support embedded HTML5 video. <a href="batchseal_90s_demo.mp4">Download the demo</a>.
+    </video>
+  </section>
+  <div class="cta" id="reserve-founding-pro">
+    <h2>A syntactically valid file can still contain a substituted bank account.</h2>
+    <p>The free inspector is stateless; a valid routing checksum cannot prove that the beneficiary is authorised. <strong>BatchSeal Pro</strong> adds a local pre-flight comparison against a dual-signed Ed25519 Payee Lockfile, keyed HMAC fingerprints and signed audit evidence. Use synthetic data for evaluation.</p>
     <a class="btn" href="https://github.com/SativusCrocus/BatchSeal" target="_blank" rel="noopener noreferrer">Inspect Apache-2.0 Core on GitHub</a>
-    <a class="btn btn-alt" style="margin-left:10px" href="#reserve-founding-pro">Reserve Founding Pro — $199/yr (30-Day Refund)</a>
+    <a class="btn btn-alt" id="foundingCheckoutBtn" href="mailto:sulaimanbaloguny@gmail.com?subject=Reserve%20BatchSeal%20Founding%20Pro%20(%24199%2Fyr)&body=Hi%20Sulaiman%2C%0A%0AI'd%20like%20to%20reserve%20a%20Founding%20Pro%20license%20(%24199%2Fyr%20locked%20rate%2C%2030-day%20refund)%20or%20book%20a%2010-minute%20synthetic-file%20demo.%0A%0AOrganization%3A%20%0APayment%20rail%20(NACHA%20%2F%20UK%20Bacs%20%2F%20SEPA)%3A%20">Email to reserve Founding Pro — $199/yr</a>
+    <p class="reservation-note">Email opens a reservation enquiry; no payment is taken here. Proposed pricing and refund terms are subject to confirmation.</p>
   </div>
+  <p class="legal">BatchSeal is a technical-control prototype, not an independently audited payment or compliance product. The free inspector runs selected structural and checksum checks, not full rail certification or beneficiary verification. Signed evidence does not establish regulatory compliance, transfer liability or constitute fraud indemnification.</p>
 </div>
 <script>
+// Paste your hosted Freemius Checkout URL here once created:
+const FREEMIUS_CHECKOUT_URL = "";
+if (FREEMIUS_CHECKOUT_URL && /^https:\/\/checkout\.freemius\.com\//.test(FREEMIUS_CHECKOUT_URL)) {
+  const btn = document.getElementById('foundingCheckoutBtn');
+  btn.href = FREEMIUS_CHECKOUT_URL;
+  btn.target = '_blank';
+  btn.rel = 'noopener noreferrer';
+  btn.textContent = 'Reserve Founding Pro — $199/yr';
+}
 const mask = s => { const c=(s||'').replace(/\s+/g,''); return c.length<=4 ? '*'.repeat(c.length) : '*'.repeat(c.length-4)+c.slice(-4); };
 const validABA = r => /^\d{9}$/.test(r) && (3*(+r[0]+ +r[3]+ +r[6])+7*(+r[1]+ +r[4]+ +r[7])+(+r[2]+ +r[5]+ +r[8]))%10===0;
 const validIBAN = raw => {
@@ -153,31 +187,83 @@ function parsePain001(text) {
   });
   return { rail: 'ISO 20022 pain.001', ccy, cred, deb: 0, entries, errors, warns };
 }
-async function handleFile(file) {
-  const buf = await file.arrayBuffer();
+let activeRequest = 0;
+const MAX_FILE_SIZE = 20 * 1024 * 1024;
+function appendAlert(container, kind, label, message) {
+  const div = document.createElement('div');
+  div.className = 'alert' + (kind ? ' ' + kind : '');
+  const strong = document.createElement('strong');
+  strong.textContent = label + ': ';
+  div.append(strong, document.createTextNode(String(message)));
+  container.append(div);
+}
+async function handleBytes(buf, demoNote, requestId) {
+  if (buf.byteLength > MAX_FILE_SIZE) throw new Error('File is larger than the 20 MB browser-demo limit.');
   const hash = await sha256Hex(buf);
+  if (requestId !== activeRequest) return;
   const text = new TextDecoder('utf-8').decode(buf);
   const trimmed = text.trimStart();
   const res = trimmed.startsWith('<') ? parsePain001(text) : (trimmed.startsWith('VOL1') ? parseBacs(text) : parseNacha(text));
+  if (!res.entries.length && !res.errors.length) res.errors.push('No supported payment entries were detected.');
   document.getElementById('results').style.display = 'block';
   document.getElementById('k-rail').textContent = res.rail;
   document.getElementById('k-count').textContent = res.entries.length;
-  document.getElementById('k-cred').textContent = `${res.ccy} ${(res.cred/100).toLocaleString(undefined,{minimumFractionDigits:2})}`;
+  document.getElementById('k-cred').textContent = res.ccy + ' ' + (res.cred/100).toLocaleString(undefined,{minimumFractionDigits:2});
   document.getElementById('k-status').textContent = res.errors.length ? 'FAIL' : (res.warns.length ? 'WARN' : 'CLEAN');
-  document.getElementById('k-hash').innerHTML = `File SHA-256: <code>${hash}</code>`;
+  const hashEl = document.getElementById('k-hash');
+  const code = document.createElement('code');
+  code.textContent = hash;
+  hashEl.replaceChildren(document.createTextNode('File SHA-256: '),code);
   const alertsEl = document.getElementById('alerts');
-  alertsEl.innerHTML = '';
-  res.errors.forEach(e => alertsEl.innerHTML += `<div class="alert err"><strong>Structural Error:</strong> ${e}</div>`);
-  res.warns.forEach(w => alertsEl.innerHTML += `<div class="alert warn"><strong>Compliance Warning:</strong> ${w}</div>`);
-  if (!res.errors.length && !res.warns.length) alertsEl.innerHTML = `<div class="alert"><strong>Syntax &amp; Checksums Clean:</strong> All formatting and checksum checks passed locally. Note: stateless checks cannot detect BEC account swaps—use BatchSeal Pro for dual-signed Payee Lockfile verification.</div>`;
-  document.getElementById('tbody').innerHTML = res.entries.slice(0, 50).map(e =>
-    `<tr><td>${e.idx}</td><td><code>${e.pid}</code></td><td>${e.pname}</td><td><code>${mask(e.acct)}</code></td><td>${e.dir}</td><td>${e.ccy} ${(e.amt/100).toFixed(2)}</td></tr>`
-  ).join('');
+  alertsEl.replaceChildren();
+  if (demoNote) appendAlert(alertsEl,'warn','Demo Context',demoNote);
+  res.errors.forEach(e => appendAlert(alertsEl,'err','Structural Error',e));
+  res.warns.forEach(w => appendAlert(alertsEl,'warn','Descriptor Warning',w));
+  if (!res.errors.length && !res.warns.length) appendAlert(alertsEl,'','Selected syntax checks clean','No issue was found by the checks run. This cannot establish that the beneficiary is approved or that the file is fully compliant.');
+  const tbody = document.getElementById('tbody');
+  tbody.replaceChildren();
+  for (const e of res.entries.slice(0,50)) {
+    const tr=document.createElement('tr');
+    for (const val of [e.idx,e.pid,e.pname,mask(e.acct),e.dir,e.ccy+' '+(e.amt/100).toFixed(2)]) {
+      const td=document.createElement('td');
+      td.textContent=String(val);
+      tr.append(td);
+    }
+    tbody.append(tr);
+  }
 }
-document.getElementById('fileInput').addEventListener('change', e => { if (e.target.files[0]) handleFile(e.target.files[0]); });
+function showReadError(error, requestId) {
+  if (requestId !== activeRequest) return;
+  document.getElementById('results').style.display='block';
+  for (const id of ['k-rail','k-count','k-cred']) document.getElementById(id).textContent='—';
+  document.getElementById('k-status').textContent='FAIL';
+  document.getElementById('k-hash').replaceChildren();
+  document.getElementById('tbody').replaceChildren();
+  const alerts=document.getElementById('alerts');
+  alerts.replaceChildren();
+  appendAlert(alerts,'err','Unable to inspect',error.message || 'File could not be read.');
+}
+async function inspectFile(file,demoNote) {
+  const requestId=++activeRequest;
+  try {
+    if(file.size>MAX_FILE_SIZE) throw new Error('File is larger than the 20 MB browser-demo limit.');
+    await handleBytes(await file.arrayBuffer(),demoNote,requestId);
+  } catch (error) { showReadError(error, requestId); }
+}
+const SAMPLE_SWAP = "101 02100002119876543212612040930A094101FIRST MUNICIPAL BANK   MAPLEVILLE TOWN                \n5220MAPLEVILLE TOWN                     1987654321CCDVENDORPAY 261205261205   1021000020000001\n6221210003589998887776       0001500000VEND-1001      ACME PAVING LLC         0021000020100001\n822000000100121000350000000000000000015000001987654321                         021000020000001\n9000001000001000000010012100035000000000000000001500000                                       \n9999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999\n9999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999\n9999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999\n9999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999\n9999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999\n";
+const SAMPLE_PAYROLL = "101 02100002119876543212612040930A094101FIRST MUNICIPAL BANK   MAPLEVILLE TOWN                \n5220MAPLEVILLE TOWN                     1987654321PPDEMPPAY    261205261205   1021000020000001\n6221210003585501928374       0000320000EMP-001        JANE SMITH              0021000020100001\n822000000100121000350000000000000000003200001987654321                         021000020000001\n9000001000001000000010012100035000000000000000000320000                                       \n9999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999\n9999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999\n9999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999\n9999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999\n9999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999\n";
+document.getElementById('btnDemoNacha').addEventListener('click', () => {
+  inspectFile(new File([SAMPLE_SWAP], 'demo_bec_swap_15k.ach'),
+    'This synthetic $15,000 account swap passes the selected browser checks. The recorded local pre-flight in the video blocks it with R01_ACCOUNT_CHANGED against the approved registry.');
+});
+document.getElementById('btnDemoPayrollWarn').addEventListener('click', () => {
+  inspectFile(new File([SAMPLE_PAYROLL], 'demo_payroll_warning.ach'),
+    'Illustrates the selected 2026 payroll descriptor check: a synthetic PPD credit carries EMPPAY rather than PAYROLL.');
+});
+document.getElementById('fileInput').addEventListener('change', e => { if(e.target.files[0]) inspectFile(e.target.files[0]); });
 const dz = document.getElementById('dropzone');
 dz.addEventListener('dragover', e => { e.preventDefault(); });
-dz.addEventListener('drop', e => { e.preventDefault(); if (e.dataTransfer.files[0]) handleFile(e.dataTransfer.files[0]); });
+dz.addEventListener('drop', e => { e.preventDefault(); if(e.dataTransfer.files[0]) inspectFile(e.dataTransfer.files[0]); });
 </script>
 </body>
 </html>
