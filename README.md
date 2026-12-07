@@ -60,7 +60,7 @@ Open the local interface at **http://127.0.0.1:8765**. For a demonstration of pa
 | **Five UK bank CSV adapters** | NatWest Bankline, Barclays.Net, Lloyds, HSBCnet and Santander column-mapping profiles, registered alongside the existing five international format parsers. |
 | **CSV corruption checks** | Guard against merged sort-code/account strings and detect potential leading-zero loss. |
 | **Practice vault manager** | Python API to provision per-client vaults with independently generated signing keys and HMAC keys; default cap of 25 clients. |
-| **Reproducible demonstration** | Synthetic file generator and new parser / vault tests; private launch planning materials preserved in `gtm/`. |
+| **Reproducible demonstration** | Synthetic file generator and new parser / vault tests; launch-planning materials are kept separately. |
 
 Use `--rail` to select the precise UK bank CSV profile. These adapters are not bank-certified, and the practice manager is not a complete multi-tenant application.
 
@@ -86,10 +86,10 @@ Use `--rail` to select the precise UK bank CSV profile. These adapters are not b
 | :--- | :--- | :--- |
 | **Core CLI** | Multi-format local inspection, registry and pre-flight verification | [CLI guide](./docs/usage.md) |
 | **Local Pro** | Loopback UI for vault setup, proposals, pre-flight and evidence pack export | `batchseal ui` |
-| **Browser inspector** | Stateless syntax checks for NACHA, Bacs and ISO 20022 | [HTML source](./web_inspector/index.html) |
+| **Browser inspector** | Stateless syntax checks for NACHA, Bacs and ISO 20022 | [Live inspector](https://batchseal-inspector.vercel.app/) · [HTML source](./web_inspector/index.html) |
 | **Practice** | Multi-client vault provisioning through a Python API | [PracticeVaultManager](./batchseal/engine/practice.py) |
 
-The browser inspector is not the signed-payee verification engine. The UK CSV and practice additions are local code/API features, not a completed bank integration or practice UI. Offline licence-token primitives are present; a live billing integration is not established.
+The browser inspector is not the signed-payee verification engine. The UK CSV and practice additions are local code/API features, not a completed bank integration or practice UI. Offline licence-token primitives are present; a live billing integration is not established. See the [hosted checkout setup](./docs/hosted-checkout.md).
 
 ## Payment formats
 
