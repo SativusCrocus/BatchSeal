@@ -1,110 +1,65 @@
-# BatchSeal — Local usage
+# BatchSeal local usage — 0.5.0rc1
 
-## 1. Install locally
+Use synthetic files only. See [installation](distribution.md), [Practice onboarding](practice-onboarding.md)
+and [security model](security-model.md). Start with `batchseal ui --workspace /absolute/private/workspace`;
+the workspace must already exist. Open `http://127.0.0.1:8765`. The Practice dashboard is the default;
+Single vault tools preserves the prior local UI. Stop the server when finished.
 
-Requires Python 3.10 or newer and the two declared dependencies, `cryptography` and `defusedxml`.
+The public `web_inspector/index.html` is stateless and separate. It checks selected NACHA/Bacs/ISO
+syntax only; it has no private registry access and cannot authorise payment decisions.
 
-```bash
-git clone https://github.com/SativusCrocus/BatchSeal.git
-cd BatchSeal
-python3 -m venv .venv
-source .venv/bin/activate
-python -m pip install -e .
-```
+## Single-vault CLI
 
-## 2. Launch the local desktop interface
-
-```bash
-batchseal ui
-```
-
-Open **http://127.0.0.1:8765** in your browser. The server binds to loopback, not a public network interface. Use synthetic data only and stop the server when finished. No browser upload to a remote service is required.
-
-For stateless inspection without the Python application, open [`web_inspector/index.html`](../web_inspector/index.html) in a modern browser supporting Web Crypto. The standalone inspector covers NACHA, Bacs and ISO 20022 only; it does not check the approved payee registry.
-
-## 3. Inspect and validate a synthetic payment file
-
-```bash
-batchseal inspect payroll.ach
-batchseal validate payroll.ach
-```
-
-The examples below assume locally generated, synthetic test data. Do not send real payment files or private keys to the repository.
-
-## 4. Establish a verified payee registry
-
-```bash
-batchseal init-keys --org-name "Example Organisation" --out-dir ./vault \
-  --maker-passphrase "DEMO_MAKER_ONLY" \
-  --approver-passphrase "DEMO_APPROVER_ONLY" \
-  --admin-passphrase "DEMO_RECOVERY_ONLY"
-
-batchseal seed payroll.ach --lockfile ./vault/payees.lock.json \
-  --maker-key ./vault/maker.key.json --maker-passphrase "DEMO_MAKER_ONLY" \
-  --approver-key ./vault/approver.key.json --approver-passphrase "DEMO_APPROVER_ONLY"
-```
-
-Only seed from an independently verified batch. The example passphrases are placeholders for local test use and are not suitable for real keys. CLI arguments may be visible to shell history and process inspection; secure passphrase entry is needed before operational deployment.
-
-## 5. Run pre-flight and issue an audit certificate
-
-```bash
-batchseal preflight payroll.ach --lockfile ./vault/payees.lock.json \
-  --maker-key ./vault/maker.key.json --maker-passphrase "DEMO_MAKER_ONLY" \
-  --approver-key ./vault/approver.key.json --approver-passphrase "DEMO_APPROVER_ONLY" \
-  --approver-name "Demo Controller" \
-  --cert-out ./batch.cert.json --html-out ./batch.cert.html
-```
-
-## 6. Verify independently
-
-```bash
-batchseal verify-cert ./batch.cert.json --file payroll.ach
-```
-
-The verifier checks the certificate signature and optional exact payment-file digest. An independent verifier must also establish that the included public key belongs to the intended, trusted approver.
-
-## 7. Change an approved payee
-
-Use the signed proposal workflow rather than editing the registry manually:
-
-```bash
-batchseal propose-change --help
-batchseal approve-change --help
-```
-
-The Maker proposes a change; a separate Approver countersigns it. Any out-of-band verification claimed by an operator still requires an actual, independent verification process.
-
-## 8. Export and verify an annual evidence pack
-
-Place signed `*.cert.json` files in a local certificates directory before exporting.
-
-```bash
-batchseal export-pack --lockfile ./vault/payees.lock.json \
-  --certs-dir ./certs --out ./annual-pack.zip \
-  --approver-key ./vault/approver.key.json \
-  --approver-passphrase "DEMO_APPROVER_ONLY" --period FY2026
-
-batchseal verify-pack ./annual-pack.zip
-```
-
-The archive is designed to allow offline integrity checks of the manifest, listed files, registry and included certificates. A reviewer must still establish trusted approver identities, ensure the relevant period is complete, and verify the underlying payment-file digests where available.
-
-
-> Use synthetic data for evaluation. See the [security boundaries](../README.md#security-boundary) before operational use.
-
-## 9. Try a synthetic UK bank CSV
-
-```bash
+```sh
 python scripts/generate_demo_fixtures.py --out-dir demo_run
 batchseal inspect demo_run/demo_uk_bankline.txt --rail UK_CSV_NATWEST_BANKLINE
 batchseal validate demo_run/demo_uk_bankline.txt --rail UK_CSV_NATWEST_BANKLINE
+batchseal init-keys --org-name 'Synthetic Example' --out-dir ./vault
+batchseal seed demo_run/demo_uk_bankline.txt --rail UK_CSV_NATWEST_BANKLINE \
+  --lockfile ./vault/payees.lock.json --maker-key ./vault/maker.key.json \
+  --approver-key ./vault/approver.key.json
+batchseal checkpoint --lockfile ./vault/payees.lock.json > checkpoint-candidate.json
 ```
 
-Use explicit profile selection for Barclays.Net, Lloyds, HSBCnet and Santander. Do not rely on CSV auto-detection to identify those layouts. Complete bank-specific validation requires genuine, authorised format specifications and modulus data. The fixture generator produces synthetic payment files only.
+Passphrases are prompted without echo on a terminal. New interactive keys require confirmation
+and at least 12 characters. Do not put real passphrases into shell arguments; compatibility flags
+exist only for synthetic automation. A non-interactive command without required secrets fails closed.
+Do not seed an unverified batch. Seeding requires an empty registry, clean nonempty input and at most
+200 entries; use reviewed incremental proposals for larger registries.
 
-## 10. Practice vault manager
+Independently review the candidate and store an authenticated current copy outside the vault.
+Then:
 
-The [Python API](../batchseal/engine/practice.py) provisions separate per-client vault directories, three role keys and independently generated HMAC keys. Its default client count cap is 25. This is a library-level component; the archive does not include a full practice management UI or CLI command.
+```sh
+batchseal preflight demo_run/demo_uk_bankline.txt --rail UK_CSV_NATWEST_BANKLINE \
+  --lockfile ./vault/payees.lock.json --maker-key ./vault/maker.key.json \
+  --trust-checkpoint /trusted/reviewed-checkpoint.json \
+  --approver-key ./vault/approver.key.json --approver-name 'Synthetic Reviewer' \
+  --cert-out ./batch.cert.json --html-out ./batch.cert.html
+batchseal verify-cert ./batch.cert.json --file demo_run/demo_uk_bankline.txt \
+  --trusted-approver '<independently trusted active public key>' --trusted-head '<reviewed head>'
+```
 
-Use synthetic client names and controlled local directories for testing. Client isolation does not establish secure operating-system separation.
+Missing/mismatched checkpoints block. `--synthetic-demo` explicitly opts into unpinned evaluation;
+its trust label is embedded in certificates. PASS is no finding under the implemented checks, never
+bank authorisation. Exit codes are 0 PASS, 1 HOLD, 2 BLOCK/rejected operation.
+
+Use `batchseal propose-change --help` and `batchseal approve-change --help` for separate Maker/
+Approver file exchange. Approve only independently verified details. Review and replace the external
+checkpoint after every registry change or key rotation. Practice Trust & recovery supports rotation
+with Recovery plus the surviving role and recovery of an interrupted committed rotation.
+
+## Evidence and entitlement administration
+
+```sh
+batchseal export-pack --lockfile ./vault/payees.lock.json --certs-dir ./certs \
+  --out ./pilot-evidence.zip --approver-key ./vault/approver.key.json --period 'Synthetic pilot'
+batchseal verify-pack ./pilot-evidence.zip --trust-checkpoint /trusted/reviewed-checkpoint.json
+batchseal license --help
+```
+
+Without trusted signer/head inputs, `verify-cert` establishes self-consistent signature integrity
+only. Pack verification without a checkpoint similarly does not independently establish trust.
+Evidence contains names and masked/fingerprinted accounts: handle it as confidential, not anonymous.
+A pack is not proof of complete period coverage. Legacy certificates lacking a trust label are
+rendered LEGACY_UNPINNED. See [licensing](licensing.md) and [backup/recovery](backup-recovery.md).

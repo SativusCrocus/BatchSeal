@@ -1,37 +1,21 @@
-# Independently reviewed trust checkpoints (synthetic pilot)
+# Independently reviewed trust checkpoints
 
-The v1 registry's own signatures are not an independent trust root. A checkpoint
-pins the original Maker, Approver and Recovery keys, organisation name and exact
-latest event hash. It detects complete registry replacement and rollback only
-when the checkpoint is independently authenticated, current and separately stored.
+The registry's signatures are not an independent trust root. A v1 checkpoint pins its original
+Maker, Approver and Recovery public identities, organisation and exact latest event hash.
+Replacement/rollback detection depends on an independently authenticated, current, protected pin.
 
-After independently confirming the seed beneficiaries, keys and every change:
+`batchseal checkpoint --lockfile vault/payees.lock.json` exports a candidate only. Never regenerate
+and automatically trust it from an untrusted registry. Review keys and beneficiaries independently,
+keep the current pin outside the vault, and supply it through `--trust-checkpoint`. Missing pins
+now BLOCK by default. Unpinned evaluation requires `--synthetic-demo` and is labelled in evidence.
 
-    batchseal checkpoint --lockfile vault/payees.lock.json > reviewed-checkpoint.json
+The Practice UI exports a candidate and separately imports a reviewed JSON file with typed client
+confirmation. It caches a reviewed copy under workspace `practice/trust`, separate from the client
+vault. This is not OS-protected independent storage: the operator's external copy is the trust source.
+Every approved change/rotation invalidates the old pin. Newer and older registry heads both fail until
+explicit review. Restores require a current external checkpoint and never install a new trusted pin
+silently. See security-model.md for malicious same-OS-user and filesystem race limitations.
 
-Review the resulting JSON and transfer it to independently protected storage.
-Never regenerate a checkpoint automatically from an untrusted registry. After
-every approved registry update, independently review and replace the checkpoint.
-Use the reviewed file with preflight or verify-pack:
-
-    batchseal preflight demo.ach --lockfile vault/payees.lock.json --maker-key vault/maker.key.json --maker-passphrase EXAMPLE --trust-checkpoint /trusted/reviewed-checkpoint.json
-    batchseal verify-pack annual.zip --trust-checkpoint /trusted/reviewed-checkpoint.json
-
-The desktop accepts a checkpoint file in its preflight tab. Its API is confined
-to the workspace selected at startup (batchseal ui --workspace /path/to/workspace).
-Unpinned mode remains available for synthetic demos only. Exact-head checks reject
-older and newer heads until a reviewed checkpoint is explicitly provided.
-Certificate verification accepts --trusted-approver and --trusted-head.
-Pack export/verification also binds each certificate to the Approver at its
-registry head, including historical key rotations.
-
-Atomic writes and cooperative exclusive lock files prevent stale registry writers,
-key overwrites and concurrent practice-index updates among cooperating processes.
-A crash can leave a .write-lock file or incomplete newly provisioned vault; inspect
-the disk state and confirm no writer remains before manual recovery. This does not
-protect against a malicious process with the same OS privileges, symlink races,
-or compromise of the external checkpoint store. No real payments yet.
-
-The CLI still accepts passphrases in arguments; use synthetic credentials until
-interactive secret entry and OS-level key protection are reviewed. Commercial
-checkout is deliberately disabled.
+Certificate verification supports `--trusted-approver` and `--trusted-head`. Packs bind each signed
+certificate to the active Approver at its historical registry head, including key rotations. Default
+signature verification without pins means integrity only, not independent identity authentication.

@@ -13,6 +13,19 @@
 
 </div>
 
+## 0.5.0rc1 engineering candidate
+
+The recovery branch adds a local Practice dashboard, client-bound approval and verification,
+independent checkpoint import, incident history, encrypted backup/recovery, key rotation and
+signed offline licence lifecycle. Unpinned decisions now block by default; explicit synthetic
+mode is labelled in signed evidence. No live checkout or production release is enabled.
+
+[Install on macOS M4 / Windows / Linux](docs/distribution.md) ·
+[Practice pilot walkthrough](docs/practice-onboarding.md) ·
+[Current implementation and blockers](docs/PROJECT-STATE.md) ·
+[Threat model](docs/security-model.md) · [Support](docs/support.md)
+
+
 ---
 
 ## The payment integrity gap

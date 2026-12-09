@@ -21,3 +21,5 @@ independent security review and bank format conformance, and verified
 licensing/fulfilment. Keep real payment files and live checkout disabled.
 
 Run: python -m unittest discover -s tests -v
+
+This file records the first historical recovery pass. Current implemented controls, tests and remaining blockers are tracked in PROJECT-STATE.md and security-model.md.

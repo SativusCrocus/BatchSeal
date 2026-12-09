@@ -42,7 +42,7 @@ Five base payment formats and five UK bank CSV profiles are registered in the lo
 
 Select the CSV profile explicitly using `--rail`; comma-separated files auto-detect as Bankline by default. The supplied adapters implement specific column mappings, and bank export variants require separate conformance testing.
 
-For UK modulus validation, provide a legitimate bank-supplied `valacdos.txt` via `--valacdos`. Bundled synthetic modulus data is for testing; unlisted codes receive structural rather than complete bank-specific checks. Parser coverage must be verified against the actual bank formats in use.
+For the partial UK modulus helper, provide an authorised `valacdos.txt` via `--valacdos`. Bundled synthetic modulus data is for testing; unlisted codes receive structural rather than complete bank-specific checks. The helper does not implement the complete UK modulus exception/substitution specification. Parser coverage must be verified against the actual bank formats in use.
 
 ## Detection rules
 
@@ -69,8 +69,10 @@ For UK modulus validation, provide a legitimate bank-supplied `valacdos.txt` via
 
 - **Trust anchors.** Verify seed beneficiaries independently. Pin trusted approver keys and the latest registry head outside the supplied file to resist registry replacement and rollback.
 - **Release integrity.** The operator must ensure the reviewed file's exact bytes are the ones uploaded. A valid pre-flight decision alone cannot prevent a later swap or a bypassed workflow.
-- **Local does not mean secure.** Passphrases in CLI arguments, loopback API authentication and origin checks, file-path restrictions, and untrusted browser rendering require further hardening.
-- **Multi-client vaults.** PracticeVaultManager generates separate keys and HMAC keys per client. Directory isolation, client slug validation, access controls and concurrency require hardening; the manager does not establish operating-system multi-tenancy.
+- **Local does not mean secure.** Hidden CLI prompts, origin/token checks, client-bound routes and bounded inputs are implemented; malicious same-OS-user attacks and symlink races remain outside the enforced boundary. See security-model.md.
+- **Multi-client vaults.** PracticeVaultManager generates separate keys and HMAC keys per client. Client slug/path validation, per-client operation binding and cooperative concurrency locks are implemented; the manager does not establish operating-system multi-tenancy.
 - **Evidence is not a compliance guarantee.** A signed pack can support audit workflows but does not prove period completeness, legal compliance, or the authorisation of a payment.
 
 No cloud uploads or bank credentials are required by the local core. Protect payment files, keystores, reports and registry metadata; they are not anonymous datasets. For usage and limitations, see the [local guide](./usage.md).
+
+Current engineering and operating guidance: [project state](PROJECT-STATE.md), [security model](security-model.md), [pilot checklist](pilot-checklist.md).
