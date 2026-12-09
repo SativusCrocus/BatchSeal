@@ -8,6 +8,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import os
 import secrets
+import re
+import threading
 from pathlib import Path
 from typing import Any, Dict, Tuple
 
@@ -140,6 +142,11 @@ async function runExportPack(){const d=document.getElementById('vk-dir').value;d
 """
 
 
+LEGACY_UI_HTML = LOCAL_UI_HTML
+STATIC_ROOT = Path(__file__).with_name("static")
+LOCAL_UI_HTML = (STATIC_ROOT / "practice.html").read_text(encoding="utf-8")
+
+
 class BatchSealLocalHandler(BaseHTTPRequestHandler):
     def setup(self):
         super().setup()
@@ -178,8 +185,8 @@ class BatchSealLocalHandler(BaseHTTPRequestHandler):
         if not self._trusted_host():
             self._send_json(403, {"error": "UNTRUSTED_HOST"})
             return
-        if self.path in ("/", "/index.html"):
-            raw = LOCAL_UI_HTML.replace("__BATCHSEAL_SESSION_TOKEN__", self.server.session_token).encode("utf-8")
+        if self.path in ("/", "/index.html", "/legacy"):
+            raw = (LEGACY_UI_HTML if self.path == "/legacy" else LOCAL_UI_HTML).replace("__BATCHSEAL_SESSION_TOKEN__", self.server.session_token).encode("utf-8")
             self.send_response(HTTPStatus.OK)
             self.send_header("Content-Type", "text/html; charset=utf-8")
             self.send_header("Content-Length", str(len(raw)))
@@ -187,6 +194,14 @@ class BatchSealLocalHandler(BaseHTTPRequestHandler):
             self.send_header("Cache-Control", "no-store")
             self.send_header("X-Content-Type-Options", "nosniff")
             self.send_header("X-Frame-Options", "DENY")
+            self.end_headers()
+            self.wfile.write(raw)
+        elif self.path in ("/static/practice.js", "/static/practice.css"):
+            raw = (STATIC_ROOT / self.path.rsplit("/", 1)[1]).read_bytes()
+            self.send_response(200)
+            self.send_header("Content-Type", "text/javascript" if self.path.endswith(".js") else "text/css")
+            self.send_header("Content-Length", str(len(raw)))
+            self.send_header("X-Content-Type-Options", "nosniff")
             self.end_headers()
             self.wfile.write(raw)
         elif self.path == "/api/health":
@@ -201,6 +216,8 @@ class BatchSealLocalHandler(BaseHTTPRequestHandler):
         resolved = candidate.resolve()
         if not resolved.is_relative_to(root):
             raise ValueError("PATH_OUTSIDE_WORKSPACE")
+        if resolved.is_relative_to(root / "practice") or resolved.is_relative_to(root / "licensing"):
+            raise ValueError("USE_CLIENT_BOUND_PRACTICE_API")
         # Reject all existing symlink components, even links within the workspace.
         anchor = next((parent for parent in (candidate, *candidate.parents) if parent.resolve() == root), None)
         if anchor is None:
@@ -230,7 +247,22 @@ class BatchSealLocalHandler(BaseHTTPRequestHandler):
             return
         try:
             req = self._read_json()
-            if self.path == "/api/inspect":
+            if self.path == "/api/practice":
+                from batchseal.desktop.practice import PracticeService
+                if self.server.licensed:
+                    from batchseal.licensing.offline import LicenseStore
+                    entitlement = LicenseStore(self.server.workspace / "licensing", self.server.vendor_pubkey).status()
+                    # Safety operations and access to existing evidence remain available after expiry.
+                    if req.get("action") in {"create", "restore", "propose", "approve"} and "clients" not in entitlement["features"]:
+                        raise ValueError("SIGNED_PRACTICE_ENTITLEMENT_REQUIRED")
+                result = PracticeService(self.server.workspace / "practice", self.server.session_token).handle(req)
+                self._send_json(200, result)
+            elif self.path == "/api/license":
+                from batchseal.licensing.offline import LicenseStore
+                store = LicenseStore(self.server.workspace / "licensing", self.server.vendor_pubkey)
+                result = store.activate(req["license"]) if req.get("action") == "activate" else store.status()
+                self._send_json(200, result)
+            elif self.path == "/api/inspect":
                 raw = base64.b64decode(req["file_b64"], validate=True)
                 rail = req.get("rail") or auto_detect_rail(raw)
                 mod_table = load_valacdos_table(self._workspace_path(req["valacdos"])) if req.get("valacdos") else None
@@ -267,7 +299,7 @@ class BatchSealLocalHandler(BaseHTTPRequestHandler):
                 raw = base64.b64decode(req["file_b64"], validate=True)
                 rail = req.get("rail") or auto_detect_rail(raw)
                 parsed = PARSERS[rail](raw, uk_modulus_table=None)
-                if parsed.structural_errors or parsed.rail_warnings or not parsed.entries or lf.data["events"]:
+                if parsed.structural_errors or parsed.rail_warnings or not parsed.entries or len(parsed.entries) > 200 or lf.data["events"]:
                     raise ValueError("SEED_REQUIRES_EMPTY_REGISTRY_AND_CLEAN_NONEMPTY_BATCH")
                 ts = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
                 today = datetime.date.today().isoformat()
@@ -342,15 +374,41 @@ class BatchSealLocalHandler(BaseHTTPRequestHandler):
                 self._send_json(200, {"status": "EXPORTED", "out_zip": req["out_zip"], "summary": doc["manifest"]["summary"]})
             else:
                 self._send_json(404, {"error": "NOT_FOUND"})
-        except Exception:
-            self._send_json(400, {"error": "OPERATION_REJECTED", "action": "Check inputs, passphrases, trust checkpoint and workspace permissions."})
+        except Exception as exc:
+            code = str(exc) if isinstance(exc, ValueError) and re.fullmatch(r"[A-Z0-9_]{1,100}", str(exc)) else "OPERATION_REJECTED"
+            self._send_json(400, {"error": code, "action": "Check inputs, passphrases, trust checkpoint and workspace permissions."})
 
 
-def create_local_server(port: int = 8765, workspace: Path = Path(".")) -> Tuple[ThreadingHTTPServer, int]:
+class BoundedLocalServer(ThreadingHTTPServer):
+    daemon_threads = True
+    def __init__(self, *args, **kwargs):
+        self._slots = threading.BoundedSemaphore(4)
+        super().__init__(*args, **kwargs)
+
+    def process_request(self, request, address):
+        if not self._slots.acquire(blocking=False):
+            self.shutdown_request(request)
+            return
+        try:
+            super().process_request(request, address)
+        except BaseException:
+            self._slots.release()
+            raise
+
+    def process_request_thread(self, request, address):
+        try:
+            super().process_request_thread(request, address)
+        finally:
+            self._slots.release()
+
+
+def create_local_server(port: int = 8765, workspace: Path = Path("."), vendor_pubkey=None, licensed=False) -> Tuple[ThreadingHTTPServer, int]:
     root = workspace.resolve(strict=True)
     if not root.is_dir():
         raise ValueError("WORKSPACE_MUST_BE_DIRECTORY")
-    srv = ThreadingHTTPServer(("127.0.0.1", port), BatchSealLocalHandler)
+    srv = BoundedLocalServer(("127.0.0.1", port), BatchSealLocalHandler)
+    srv.licensed = licensed
+    srv.vendor_pubkey = vendor_pubkey
     srv.workspace = root
     srv.session_token = secrets.token_urlsafe(32)
     return srv, srv.server_address[1]

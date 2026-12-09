@@ -162,6 +162,9 @@ def parse_nacha(raw_bytes: bytes, **_) -> ParsedPaymentFile:
             if f_deb != file_debit_cents or f_cred != file_credit_cents:
                 structural_errors.append("FILE_TOTAL_AMOUNT_MISMATCH")
 
+        else:
+            structural_errors.append(f"UNKNOWN_RECORD_TYPE_LINE_{idx}")
+
     if current_batch is not None:
         structural_errors.append("MISSING_BATCH_CONTROL")
     if not saw_file_control:

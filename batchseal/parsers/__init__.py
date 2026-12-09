@@ -56,6 +56,8 @@ def _bounded_parser(rail, parser):
                 result.structural_errors.append("NO_PAYMENT_ENTRIES")
             if len(result.entries) > MAX_PAYMENT_ENTRIES:
                 return failed("TOO_MANY_PAYMENT_ENTRIES")
+            if len({e.currency for e in result.entries}) > 1:
+                result.structural_errors.append("MIXED_CURRENCY_BATCH_REQUIRES_SEPARATE_VERIFICATION")
             for e in result.entries:
                 if e.amount_minor <= 0 or e.amount_minor > 10**17:
                     result.structural_errors.append("INVALID_PAYMENT_AMOUNT")

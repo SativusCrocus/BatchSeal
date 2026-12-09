@@ -78,7 +78,7 @@ def cmd_seed(args) -> int:
     raw = read_bytes(Path(args.file))
     rail = args.rail or auto_detect_rail(raw)
     parsed = PARSERS[rail](raw, uk_modulus_table=_load_modulus(args.valacdos))
-    if parsed.structural_errors or parsed.rail_warnings or not parsed.entries or lf.data["events"]:
+    if parsed.structural_errors or parsed.rail_warnings or not parsed.entries or len(parsed.entries) > 200 or lf.data["events"]:
         print(json.dumps({"error": "Seed requires an empty registry and clean nonempty batch", "errors": parsed.structural_errors}, indent=2), file=sys.stderr)
         return 2
     ts = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
@@ -173,8 +173,23 @@ def cmd_checkpoint(args) -> int:
     return 0
 
 
+def cmd_license(args):
+    from batchseal.licensing.offline import LicenseStore
+    from batchseal.storage import read_json
+    vendor = read_bytes(Path(args.vendor_key), 1024).decode().strip() if args.vendor_key else None
+    store = LicenseStore(Path(args.state_dir), vendor)
+    if args.activate:
+        result = store.activate(read_json(Path(args.activate), 65536))
+    elif args.revocations:
+        result = store.revoke(read_json(Path(args.revocations), 65536))
+    else:
+        result = store.status()
+    print(json.dumps(result, indent=2))
+    return 0
+
+
 def cmd_ui(args) -> int:
-    srv, port = create_local_server(args.port, workspace=Path(args.workspace))
+    srv, port = create_local_server(args.port, workspace=Path(args.workspace), vendor_pubkey=read_bytes(Path(args.vendor_key), 1024).decode().strip() if args.vendor_key else None, licensed=args.licensed)
     print(f"BatchSeal Local Pro UI listening on 127.0.0.1 port {port} (Ctrl+C to stop)")
     try:
         srv.serve_forever()
@@ -185,6 +200,7 @@ def cmd_ui(args) -> int:
 
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="batchseal", description="BatchSeal — Local-first cryptographic pre-flight gate.")
+    p.add_argument("--version", action="version", version="BatchSeal 0.5.0rc1")
     sub = p.add_subparsers(dest="command", required=True)
 
     for name, fn, help_txt in [("inspect", cmd_inspect, "Offline batch summary."), ("validate", cmd_validate, "Stateless syntax/Nacha 2026 validation.")]:
@@ -246,7 +262,17 @@ def build_parser() -> argparse.ArgumentParser:
     p_ui = sub.add_parser("ui", help="Launch 127.0.0.1 localhost Pro Web UI.")
     p_ui.add_argument("--port", type=int, default=8765)
     p_ui.add_argument("--workspace", default=".", help="Restrict desktop file paths to this directory")
+    p_ui.add_argument("--licensed", action="store_true", help="Enforce signed Practice entitlement for client creation and enrolment")
+    p_ui.add_argument("--vendor-key", help="Independently trusted vendor public key file, base64")
     p_ui.set_defaults(func=cmd_ui)
+
+    p_lic = sub.add_parser("license", help="Offline signed activation, renewal, revocation and status")
+    p_lic.add_argument("--state-dir", default="./licensing")
+    p_lic.add_argument("--vendor-key")
+    group = p_lic.add_mutually_exclusive_group()
+    group.add_argument("--activate")
+    group.add_argument("--revocations")
+    p_lic.set_defaults(func=cmd_license)
 
     return p
 

@@ -10,7 +10,7 @@ from batchseal.crypto.primitives import blind_account, mask_account, sha256_hex
 from batchseal.engine.lockfile import PayeeLockfile
 from batchseal.models import Finding, PreFlightReport
 from batchseal.parsers import PARSERS, SYNTHETIC_UK_MODULUS_TABLE
-from batchseal.parsers.checksums import levenshtein, name_skeleton
+from batchseal.parsers.checksums import near_name_distance, name_skeleton
 
 
 def _run_preflight(
@@ -66,6 +66,7 @@ def _run_preflight(
     batch_seen_obligations: set = set()
     batch_payee_payments: Dict[str, List[Tuple[int, int, str]]] = {}
     total_cred = total_deb = 0
+    lookalike_comparisons = 0
 
     for entry in parsed.entries:
         if entry.direction == "CREDIT":
@@ -119,7 +120,10 @@ def _run_preflight(
                     continue
                 if abs(len(skel) - len(locked_skel)) > 2:
                     continue
-                dist = levenshtein(skel, locked_skel)
+                lookalike_comparisons += 1
+                if lookalike_comparisons > 50000:
+                    raise ValueError("LOOKALIKE_COMPARISON_LIMIT")
+                dist = near_name_distance(skel, locked_skel)
                 max_len = max(len(skel), len(locked_skel))
                 if dist <= 2 and max_len >= 6 and (dist / max_len) <= 0.25:
                     lookalike_hit = locked_rec["payee_name"]

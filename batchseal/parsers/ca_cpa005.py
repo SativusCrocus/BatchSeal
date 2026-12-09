@@ -80,6 +80,9 @@ def parse_ca_cpa005(raw_bytes: bytes, **_) -> ParsedPaymentFile:
             if z_cred_val != calc_cred_val or z_cred_cnt != calc_cred_cnt:
                 structural_errors.append("CPA005_Z_CREDIT_MISMATCH")
 
+        else:
+            structural_errors.append(f"UNKNOWN_RECORD_TYPE_LINE_{idx}")
+
     if not saw_a:
         structural_errors.append("CPA005_MISSING_HEADER_A")
     if not saw_z:

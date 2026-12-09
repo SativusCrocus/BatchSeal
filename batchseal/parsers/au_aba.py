@@ -85,6 +85,9 @@ def parse_au_aba(raw_bytes: bytes, **_) -> ParsedPaymentFile:
             if trl_cnt != calc_cnt:
                 structural_errors.append("AU_ABA_COUNT_MISMATCH")
 
+        else:
+            structural_errors.append(f"UNKNOWN_RECORD_TYPE_LINE_{idx}")
+
     if not saw_hdr:
         structural_errors.append("AU_ABA_MISSING_TYPE_0_HEADER")
     if not saw_trl:
