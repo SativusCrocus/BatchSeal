@@ -17,6 +17,7 @@ from batchseal.crypto.keystore import load_encrypted_key, save_encrypted_key
 from batchseal.crypto.primitives import generate_keypair, mask_account
 from batchseal.engine.lockfile import PayeeLockfile
 from batchseal.engine.preflight import run_batchseal_preflight
+from batchseal.storage import atomic_json, atomic_bytes
 from batchseal.parsers import PARSERS, auto_detect_rail, load_valacdos_table
 
 LOCAL_UI_HTML = """<!DOCTYPE html>
@@ -140,6 +141,10 @@ async function runExportPack(){const d=document.getElementById('vk-dir').value;d
 
 
 class BatchSealLocalHandler(BaseHTTPRequestHandler):
+    def setup(self):
+        super().setup()
+        self.connection.settimeout(10)
+
     def log_message(self, format, *args):
         return
 
@@ -197,7 +202,10 @@ class BatchSealLocalHandler(BaseHTTPRequestHandler):
         if not resolved.is_relative_to(root):
             raise ValueError("PATH_OUTSIDE_WORKSPACE")
         # Reject all existing symlink components, even links within the workspace.
-        relative = candidate.absolute().relative_to(root)
+        anchor = next((parent for parent in (candidate, *candidate.parents) if parent.resolve() == root), None)
+        if anchor is None:
+            raise ValueError("PATH_OUTSIDE_WORKSPACE")
+        relative = candidate.relative_to(anchor)
         current = root
         for part in relative.parts:
             if part == "..":
@@ -223,7 +231,7 @@ class BatchSealLocalHandler(BaseHTTPRequestHandler):
         try:
             req = self._read_json()
             if self.path == "/api/inspect":
-                raw = base64.b64decode(req["file_b64"])
+                raw = base64.b64decode(req["file_b64"], validate=True)
                 rail = req.get("rail") or auto_detect_rail(raw)
                 mod_table = load_valacdos_table(self._workspace_path(req["valacdos"])) if req.get("valacdos") else None
                 parsed = PARSERS[rail](raw, uk_modulus_table=mod_table)
@@ -248,7 +256,7 @@ class BatchSealLocalHandler(BaseHTTPRequestHandler):
                 org_hmac = os.urandom(32)
                 save_encrypted_key(out_dir / "maker.key.json", "MAKER", m_priv, req["maker_passphrase"], org_hmac_key=org_hmac)
                 save_encrypted_key(out_dir / "approver.key.json", "APPROVER", a_priv, req["approver_passphrase"])
-                save_encrypted_key(out_dir / "admin_recovery.key.json", "ADMIN_RECOVERY", r_priv, req["admin_passphrase"])
+                save_encrypted_key(out_dir / "admin_recovery.key.json", "ADMIN_RECOVERY", r_priv, req["admin_passphrase"], org_hmac_key=org_hmac)
                 lf = PayeeLockfile(req["org_name"], org_hmac, m_pub, a_pub, admin_recovery_pub=r_pub)
                 lf.save(out_dir / "payees.lock.json")
                 self._send_json(200, {"status": "INITIALIZED", "lockfile": str(out_dir / "payees.lock.json")})
@@ -256,7 +264,7 @@ class BatchSealLocalHandler(BaseHTTPRequestHandler):
                 m_priv, _, org_hmac = load_encrypted_key(self._workspace_path(req["maker_key"]), req["maker_passphrase"])
                 a_priv, _, _ = load_encrypted_key(self._workspace_path(req["approver_key"]), req["approver_passphrase"])
                 lf = PayeeLockfile.load(self._workspace_path(req["lockfile"]), org_hmac)
-                raw = base64.b64decode(req["file_b64"])
+                raw = base64.b64decode(req["file_b64"], validate=True)
                 rail = req.get("rail") or auto_detect_rail(raw)
                 parsed = PARSERS[rail](raw, uk_modulus_table=None)
                 if parsed.structural_errors or parsed.rail_warnings or not parsed.entries or lf.data["events"]:
@@ -276,11 +284,11 @@ class BatchSealLocalHandler(BaseHTTPRequestHandler):
             elif self.path == "/api/preflight":
                 _, maker_pub, org_hmac = load_encrypted_key(self._workspace_path(req["maker_key"]), req["maker_passphrase"])
                 lf = PayeeLockfile.load(self._workspace_path(req["lockfile"]), org_hmac)
-                raw = base64.b64decode(req["file_b64"])
+                raw = base64.b64decode(req["file_b64"], validate=True)
                 rail = req.get("rail") or auto_detect_rail(raw)
-                rep = run_batchseal_preflight(raw, rail, lf, org_hmac, eval_date=req.get("eval_date") or datetime.date.today().isoformat(), uk_modulus_table=None, trusted_checkpoint=req.get("trust_checkpoint"), trusted_maker_pubkey=maker_pub)
+                rep = run_batchseal_preflight(raw, rail, lf, org_hmac, eval_date=req.get("eval_date") or datetime.date.today().isoformat(), uk_modulus_table=None, synthetic_demo=req.get("synthetic_demo") is True, trusted_checkpoint=req.get("trust_checkpoint"), trusted_maker_pubkey=maker_pub)
                 res: Dict[str, Any] = {
-                    "trust_mode": "PINNED" if req.get("trust_checkpoint") is not None else "UNPINNED_SYNTHETIC_ONLY",
+                    "trust_mode": rep.trust_mode,
                     "decision": rep.decision, "rail": rep.rail, "file_sha256": rep.file_sha256,
                     "lockfile_head_hash": rep.lockfile_head_hash, "entry_count": rep.entry_count,
                     "total_credit_minor": rep.total_credit_minor, "total_debit_minor": rep.total_debit_minor,
@@ -292,9 +300,9 @@ class BatchSealLocalHandler(BaseHTTPRequestHandler):
                         raise PermissionError("CERTIFICATE_SIGNER_NOT_ACTIVE_APPROVER")
                     cert = issue_audit_certificate(rep, a_priv, a_pub, req.get("approver_name", "Controller"))
                     self._workspace_path(req["cert_out"]).parent.mkdir(parents=True, exist_ok=True)
-                    self._workspace_path(req["cert_out"]).write_text(json.dumps(cert, indent=2) + "\n", encoding="utf-8")
+                    atomic_json(self._workspace_path(req["cert_out"]), cert)
                     if req.get("html_out"):
-                        self._workspace_path(req["html_out"]).write_text(render_certificate_html(cert), encoding="utf-8")
+                        atomic_bytes(self._workspace_path(req["html_out"]), render_certificate_html(cert).encode())
                     res["certificate_path"] = req["cert_out"]
                 self._send_json(200, res)
             elif self.path == "/api/propose":
@@ -308,7 +316,7 @@ class BatchSealLocalHandler(BaseHTTPRequestHandler):
                     oob_method=req.get("oob_method", "CALLBACK_ON_FILE_NUMBER"), oob_verifier=req["oob_verifier"],
                     oob_note=req.get("oob_note", ""), timestamp=ts,
                 )
-                self._workspace_path(req["out"]).write_text(json.dumps(prop, indent=2) + "\n", encoding="utf-8")
+                atomic_json(self._workspace_path(req["out"]), prop)
                 self._send_json(200, {"status": "PROPOSAL_CREATED", "proposal_path": req["out"], "event_hash": prop["event_hash"]})
             elif self.path == "/api/approve":
                 a_priv, _, _ = load_encrypted_key(self._workspace_path(req["approver_key"]), req["approver_passphrase"])
@@ -319,7 +327,7 @@ class BatchSealLocalHandler(BaseHTTPRequestHandler):
                 self._send_json(200, {"status": "APPROVED_AND_APPENDED", "event_hash": ev_hash, "head_hash": lf.head_hash()})
             elif self.path == "/api/verify-cert":
                 cert_doc = json.loads(self._workspace_path(req["cert"]).read_text(encoding="utf-8"))
-                raw = base64.b64decode(req["file_b64"]) if req.get("file_b64") else None
+                raw = base64.b64decode(req["file_b64"], validate=True) if req.get("file_b64") else None
                 ok, msg = verify_audit_certificate(cert_doc, payment_file_bytes=raw)
                 self._send_json(200, {"valid": ok, "message": msg})
             elif self.path == "/api/export-pack":
@@ -334,8 +342,8 @@ class BatchSealLocalHandler(BaseHTTPRequestHandler):
                 self._send_json(200, {"status": "EXPORTED", "out_zip": req["out_zip"], "summary": doc["manifest"]["summary"]})
             else:
                 self._send_json(404, {"error": "NOT_FOUND"})
-        except Exception as exc:
-            self._send_json(400, {"error": str(exc)})
+        except Exception:
+            self._send_json(400, {"error": "OPERATION_REJECTED", "action": "Check inputs, passphrases, trust checkpoint and workspace permissions."})
 
 
 def create_local_server(port: int = 8765, workspace: Path = Path(".")) -> Tuple[ThreadingHTTPServer, int]:

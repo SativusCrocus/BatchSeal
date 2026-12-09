@@ -10,21 +10,21 @@ from typing import Dict, List
 from batchseal.crypto.keystore import save_encrypted_key
 from batchseal.crypto.primitives import generate_keypair
 from batchseal.engine.lockfile import PayeeLockfile
-from batchseal.storage import atomic_json, exclusive_lock
+from batchseal.storage import atomic_json, exclusive_lock, read_json
 
 
 class PracticeVaultManager:
     """Manages isolated per-client lockfiles and distinct 256-bit org_hmac_key salts."""
 
     def __init__(self, root_dir: Path, max_clients: int = 25):
-        self.root_dir = root_dir
+        self.root_dir = root_dir.resolve()
         self.max_clients = max_clients
-        self.index_path = root_dir / "practice_index.json"
+        self.index_path = self.root_dir / "practice_index.json"
 
     def _load_index(self) -> Dict[str, dict]:
         if not self.index_path.exists():
             return {}
-        return json.loads(self.index_path.read_text(encoding="utf-8"))
+        return read_json(self.index_path)
 
     def _save_index(self, idx: Dict[str, dict]) -> None:
         self.root_dir.mkdir(parents=True, exist_ok=True)
@@ -76,7 +76,7 @@ class PracticeVaultManager:
 
         save_encrypted_key(cdir / "maker.key.json", "MAKER", m_priv, maker_passphrase, org_hmac_key=client_hmac_salt)
         save_encrypted_key(cdir / "approver.key.json", "APPROVER", a_priv, approver_passphrase)
-        save_encrypted_key(cdir / "admin_recovery.key.json", "ADMIN_RECOVERY", r_priv, admin_passphrase)
+        save_encrypted_key(cdir / "admin_recovery.key.json", "ADMIN_RECOVERY", r_priv, admin_passphrase, org_hmac_key=client_hmac_salt)
 
         lf = PayeeLockfile(client_name, client_hmac_salt, m_pub, a_pub, admin_recovery_pub=r_pub)
         lf.save(cdir / "payees.lock.json")
@@ -92,3 +92,23 @@ class PracticeVaultManager:
         idx[client_slug] = meta
         self._save_index(idx)
         return meta
+
+    def client_directory(self, slug: str, *, allow_archived=False) -> Path:
+        from batchseal.storage import contained_path
+        if not re.fullmatch(r"[a-z0-9][a-z0-9-]{0,62}", slug):
+            raise ValueError("INVALID_CLIENT_SLUG")
+        idx = self._load_index()
+        if slug not in idx:
+            raise ValueError("UNKNOWN_CLIENT")
+        if idx[slug].get("archived") and not allow_archived:
+            raise ValueError("CLIENT_ARCHIVED")
+        return contained_path(self.root_dir.resolve(), "clients/" + slug)
+
+    def archive_client(self, slug: str, confirmation: str, archived: bool = True):
+        if confirmation != slug:
+            raise ValueError("TYPE_CLIENT_SLUG_TO_CONFIRM")
+        self.client_directory(slug, allow_archived=True)
+        with exclusive_lock(self.index_path):
+            idx = self._load_index()
+            idx[slug]["archived"] = archived
+            self._save_index(idx)

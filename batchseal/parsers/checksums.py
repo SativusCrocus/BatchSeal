@@ -53,7 +53,7 @@ def uk_modulus_check(
     sc = re.sub(r"\D", "", sort_code)
     ac = re.sub(r"\D", "", account_no)
     if len(sc) != 6 or len(ac) != 8:
-        return False, f"UK_STRUCTURAL_ERROR: sort_code={sort_code}, account={account_no}"
+        return False, "UK_STRUCTURAL_ERROR"
     if ac == "00000000" or sc == "000000":
         return False, "UK_ZERO_ACCOUNT_OR_SORTCODE"
     if not weight_table:

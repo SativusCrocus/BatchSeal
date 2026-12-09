@@ -31,7 +31,11 @@ def parse_ca_cpa005(raw_bytes: bytes, **_) -> ParsedPaymentFile:
             structural_errors.append(f"CPA005_RECORD_LEN_ERROR_LINE_{idx}: len={len(ln)}")
             continue
         rtype = ln[0]
+        if saw_z and (True):
+            structural_errors.append(f"RECORD_AFTER_TRAILER_LINE_{idx}")
         if rtype == "A":
+            if saw_a or idx != 1:
+                structural_errors.append("MISPLACED_HEADER")
             saw_a = True
             file_creation_num = ln[20:24].strip() or "0001"
             c_field = ln[49:52].strip()

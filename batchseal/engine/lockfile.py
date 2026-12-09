@@ -2,6 +2,9 @@
 from __future__ import annotations
 
 import json
+import base64
+import datetime
+import re
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
@@ -13,7 +16,7 @@ from batchseal.crypto.primitives import (
     sha256_hex, sign_payload, verify_signature,
 )
 from batchseal.parsers.checksums import name_skeleton
-from batchseal.storage import atomic_json, exclusive_lock
+from batchseal.storage import atomic_json, exclusive_lock, read_bytes
 
 
 class PayeeLockfile:
@@ -54,7 +57,7 @@ class PayeeLockfile:
 
     @classmethod
     def load(cls, path: Path, org_hmac_key: bytes) -> "PayeeLockfile":
-        raw = path.read_bytes()
+        raw = read_bytes(path)
         obj = cls.from_dict(json.loads(raw), org_hmac_key)
         obj._loaded_digest = sha256_hex(raw)
         return obj
@@ -64,14 +67,14 @@ class PayeeLockfile:
         with exclusive_lock(path):
             if path.is_symlink():
                 raise ValueError("SYMLINK_REGISTRY_REJECTED")
-            actual = sha256_hex(path.read_bytes()) if path.exists() else None
+            actual = sha256_hex(read_bytes(path)) if path.exists() else None
             if actual != self._loaded_digest:
                 raise ValueError("LOCKFILE_CONCURRENT_WRITE_OR_EXISTING_REGISTRY")
             ok, errors = self.verify_integrity()
             if not ok:
                 raise ValueError(f"LOCKFILE_INTEGRITY_FAILED: {errors}")
             atomic_json(path, self.data)
-            self._loaded_digest = sha256_hex(path.read_bytes())
+            self._loaded_digest = sha256_hex(read_bytes(path))
 
     def trust_checkpoint(self) -> dict:
         """Export only after independent review; store outside the registry directory."""
@@ -169,6 +172,8 @@ class PayeeLockfile:
             raise ValueError("UNSUPPORTED_PROPOSAL_ACTION")
         if body.get("seq") != len(self.data["events"]) + 1 or body.get("prev_hash") != self.head_hash():
             raise ValueError("LOCKFILE_STATE_DRIFT: Proposal sequence or prev_hash does not match lockfile head.")
+        if not self._valid_payee(body):
+            raise ValueError("INVALID_PAYEE_BODY")
         event_hash = proposal["event_hash"]
         self.data["events"].append({
             "body": body,
@@ -213,7 +218,7 @@ class PayeeLockfile:
         expected_surviving = active_approver if surviving_role == "APPROVER" else active_maker
         if public_key_b64(surviving_priv) != expected_surviving:
             raise PermissionError(f"SURVIVING_KEY_INVALID: Expected active {surviving_role} key.")
-        if new_pubkey in (expected_surviving, admin_pub):
+        if not self._valid_public_key(new_pubkey) or new_pubkey in (active_maker, active_approver, admin_pub):
             raise ValueError("DUAL_CONTROL_VIOLATION: New key must be distinct from surviving and admin keys.")
         body = {
             "seq": len(self.data["events"]) + 1,
@@ -234,7 +239,40 @@ class PayeeLockfile:
         })
         return event_hash
 
+    @staticmethod
+    def _valid_public_key(value):
+        try:
+            return isinstance(value, str) and len(base64.b64decode(value, validate=True)) == 32
+        except (ValueError, TypeError):
+            return False
+
+    @staticmethod
+    def _valid_payee(body):
+        try:
+            if not all(isinstance(body[k], str) and len(body[k]) <= 256 for k in
+                       ("payee_id", "payee_name", "name_skeleton", "rail", "account_masked", "last_paid_date")):
+                return False
+            if not body["payee_name"] or not body["name_skeleton"]:
+                return False
+            if body["name_skeleton"] != name_skeleton(body["payee_name"]):
+                return False
+            if not re.fullmatch(r"[a-f0-9]{64}", body["account_fingerprint"]):
+                return False
+            history = body["historical_amounts_cents"]
+            if not isinstance(history, list) or len(history) > 1000 or any(type(n) is not int or not 0 < n <= 10**17 for n in history):
+                return False
+            datetime.date.fromisoformat(body["last_paid_date"])
+            return True
+        except (KeyError, ValueError, TypeError):
+            return False
+
     def verify_integrity(self) -> Tuple[bool, List[str]]:
+        try:
+            return self._verify_integrity()
+        except (KeyError, ValueError, TypeError, AttributeError, RecursionError):
+            return False, ["MALFORMED_LOCKFILE"]
+
+    def _verify_integrity(self) -> Tuple[bool, List[str]]:
         errors: List[str] = []
         m_pub = self.data.get("maker_pubkey", "")
         a_pub = self.data.get("approver_pubkey", "")
@@ -243,6 +281,10 @@ class PayeeLockfile:
             return False, ["LOCKFILE_SCHEMA_INVALID"]
         if not m_pub or not a_pub or m_pub == a_pub or admin_pub in (m_pub, a_pub):
             return False, ["LOCKFILE_DUAL_CONTROL_KEYS_INVALID"]
+        if not all(self._valid_public_key(k) for k in (m_pub, a_pub)) or (admin_pub and not self._valid_public_key(admin_pub)):
+            return False, ["INVALID_PUBLIC_KEY"]
+        if len(self.data["events"]) > 10000:
+            return False, ["REGISTRY_EVENT_LIMIT"]
         expected_prev = "0" * 64
         for idx, ev in enumerate(self.data.get("events", []), 1):
             body = ev.get("body", {})
@@ -258,7 +300,7 @@ class PayeeLockfile:
                 rotated = body.get("rotated_role")
                 if rotated not in ("MAKER", "APPROVER") or surviving_role != ("APPROVER" if rotated == "MAKER" else "MAKER"):
                     errors.append(f"LOCKFILE_ROTATION_ROLE_INVALID_AT_{idx}")
-                if not body.get("new_pubkey") or body.get("new_pubkey") in (admin_pub, a_pub if rotated == "MAKER" else m_pub):
+                if not self._valid_public_key(body.get("new_pubkey")) or body.get("new_pubkey") in (admin_pub, a_pub if rotated == "MAKER" else m_pub):
                     errors.append(f"LOCKFILE_ROTATION_KEY_INVALID_AT_{idx}")
                 expected_surv = a_pub if surviving_role == "APPROVER" else m_pub
                 if not admin_pub or not verify_signature(admin_pub, {"event_hash": recomputed, "role": "ADMIN_RECOVERY"}, ev.get("admin_sig", "")):
@@ -272,6 +314,8 @@ class PayeeLockfile:
                 if m_pub == a_pub:
                     errors.append(f"LOCKFILE_ROTATED_DUAL_CONTROL_VIOLATION_AT_{idx}")
             else:
+                if not self._valid_payee(body):
+                    errors.append(f"INVALID_PAYEE_BODY_AT_{idx}")
                 if body.get("action") != "UPSERT_PAYEE":
                     errors.append(f"LOCKFILE_ACTION_INVALID_AT_{idx}")
                 if not verify_signature(m_pub, {"event_hash": recomputed, "role": "MAKER"}, ev.get("maker_sig", "")):
@@ -291,8 +335,10 @@ class PayeeLockfile:
             rec = dict(b)
             if b.get("payee_id"):
                 by_id[b["payee_id"]] = rec
-            if b.get("name_skeleton"):
+            elif b.get("name_skeleton"):
                 by_skel[b["name_skeleton"]] = rec
+        for rec in by_id.values():
+            by_skel[rec["name_skeleton"]] = rec
         by_fp: Dict[str, List[str]] = {}
         seen = set()
         for rec in list(by_id.values()) + list(by_skel.values()):

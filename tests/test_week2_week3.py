@@ -73,6 +73,7 @@ class TestWeek2AndWeek3(unittest.TestCase):
                 })["enrolled_count"], 1)
 
                 pf = post_json("/api/preflight", {
+                    "trust_checkpoint": __import__("batchseal").PayeeLockfile.load(vault / "payees.lock.json", b"").trust_checkpoint(),
                     "file_b64": batch_b64, "lockfile": str(vault / "payees.lock.json"),
                     "maker_key": str(vault / "maker.key.json"), "maker_passphrase": "mp",
                     "approver_key": str(vault / "approver.key.json"), "approver_passphrase": "ap",

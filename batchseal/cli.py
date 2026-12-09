@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+import getpass
 import datetime
 import json
 import os
@@ -15,6 +16,7 @@ from batchseal.crypto.primitives import generate_keypair, mask_account
 from batchseal.desktop.server import create_local_server
 from batchseal.engine.lockfile import PayeeLockfile
 from batchseal.engine.preflight import run_batchseal_preflight
+from batchseal.storage import atomic_json, atomic_bytes, read_bytes
 from batchseal.parsers import PARSERS, auto_detect_rail, load_valacdos_table
 
 
@@ -23,7 +25,7 @@ def _load_modulus(valacdos_path):
 
 
 def cmd_inspect(args) -> int:
-    raw = Path(args.file).read_bytes()
+    raw = read_bytes(Path(args.file))
     rail = args.rail or auto_detect_rail(raw)
     parsed = PARSERS[rail](raw, uk_modulus_table=_load_modulus(args.valacdos))
     print(json.dumps({
@@ -41,7 +43,7 @@ def cmd_inspect(args) -> int:
 
 
 def cmd_validate(args) -> int:
-    raw = Path(args.file).read_bytes()
+    raw = read_bytes(Path(args.file))
     rail = args.rail or auto_detect_rail(raw)
     parsed = PARSERS[rail](raw, uk_modulus_table=_load_modulus(args.valacdos))
     ok = not parsed.structural_errors and not parsed.rail_warnings
@@ -62,7 +64,7 @@ def cmd_init_keys(args) -> int:
     org_hmac = os.urandom(32)
     save_encrypted_key(out_dir / "maker.key.json", "MAKER", m_priv, args.maker_passphrase, org_hmac_key=org_hmac)
     save_encrypted_key(out_dir / "approver.key.json", "APPROVER", a_priv, args.approver_passphrase)
-    save_encrypted_key(out_dir / "admin_recovery.key.json", "ADMIN_RECOVERY", r_priv, args.admin_passphrase)
+    save_encrypted_key(out_dir / "admin_recovery.key.json", "ADMIN_RECOVERY", r_priv, args.admin_passphrase, org_hmac_key=org_hmac)
     lf = PayeeLockfile(args.org_name, org_hmac, m_pub, a_pub, admin_recovery_pub=r_pub)
     lf.save(out_dir / "payees.lock.json")
     print(json.dumps({"status": "INITIALIZED", "lockfile": str(out_dir / "payees.lock.json")}, indent=2))
@@ -73,7 +75,7 @@ def cmd_seed(args) -> int:
     m_priv, _, org_hmac = load_encrypted_key(Path(args.maker_key), args.maker_passphrase)
     a_priv, _, _ = load_encrypted_key(Path(args.approver_key), args.approver_passphrase)
     lf = PayeeLockfile.load(Path(args.lockfile), org_hmac)
-    raw = Path(args.file).read_bytes()
+    raw = read_bytes(Path(args.file))
     rail = args.rail or auto_detect_rail(raw)
     parsed = PARSERS[rail](raw, uk_modulus_table=_load_modulus(args.valacdos))
     if parsed.structural_errors or parsed.rail_warnings or not parsed.entries or lf.data["events"]:
@@ -97,20 +99,20 @@ def cmd_seed(args) -> int:
 def cmd_preflight(args) -> int:
     _, maker_pub, org_hmac = load_encrypted_key(Path(args.maker_key), args.maker_passphrase)
     lf = PayeeLockfile.load(Path(args.lockfile), org_hmac)
-    raw = Path(args.file).read_bytes()
+    raw = read_bytes(Path(args.file))
     rail = args.rail or auto_detect_rail(raw)
-    rep = run_batchseal_preflight(raw, rail, lf, org_hmac, eval_date=args.eval_date or datetime.date.today().isoformat(), uk_modulus_table=_load_modulus(args.valacdos), trusted_maker_pubkey=maker_pub, trusted_checkpoint=json.loads(Path(args.trust_checkpoint).read_text(encoding="utf-8")) if args.trust_checkpoint else None)
-    out = {"trust_mode": "PINNED" if args.trust_checkpoint else "UNPINNED_SYNTHETIC_ONLY", "decision": rep.decision, "rail": rep.rail, "file_sha256": rep.file_sha256,
+    rep = run_batchseal_preflight(raw, rail, lf, org_hmac, eval_date=args.eval_date or datetime.date.today().isoformat(), uk_modulus_table=_load_modulus(args.valacdos), synthetic_demo=args.synthetic_demo, trusted_maker_pubkey=maker_pub, trusted_checkpoint=json.loads(Path(args.trust_checkpoint).read_text(encoding="utf-8")) if args.trust_checkpoint else None)
+    out = {"trust_mode": rep.trust_mode, "decision": rep.decision, "rail": rep.rail, "file_sha256": rep.file_sha256,
            "lockfile_head_hash": rep.lockfile_head_hash, "entry_count": rep.entry_count,
            "elapsed_ms": round(rep.elapsed_ms, 2), "findings": [f.__dict__ for f in rep.findings]}
-    if args.cert_out and args.approver_key and args.approver_passphrase:
+    if args.cert_out and args.approver_key:
         a_priv, a_pub, _ = load_encrypted_key(Path(args.approver_key), args.approver_passphrase)
         if a_pub != lf.current_keys()[1]:
             raise PermissionError("CERTIFICATE_SIGNER_NOT_ACTIVE_APPROVER")
         cert = issue_audit_certificate(rep, a_priv, a_pub, args.approver_name or "Controller", override_reason=args.override_reason)
-        Path(args.cert_out).write_text(json.dumps(cert, indent=2) + "\n", encoding="utf-8")
+        atomic_json(Path(args.cert_out), cert)
         if args.html_out:
-            Path(args.html_out).write_text(render_certificate_html(cert), encoding="utf-8")
+            atomic_bytes(Path(args.html_out), render_certificate_html(cert).encode())
         out["certificate_path"] = args.cert_out
     print(json.dumps(out, indent=2))
     return 0 if rep.decision == "PASS" else (1 if rep.decision == "HOLD_FOR_APPROVAL" else 2)
@@ -127,7 +129,7 @@ def cmd_propose_change(args) -> int:
         last_paid_date=args.last_paid_date or datetime.date.today().isoformat(),
         oob_method=args.oob_method, oob_verifier=args.oob_verifier, oob_note=args.oob_note, timestamp=ts,
     )
-    Path(args.out).write_text(json.dumps(prop, indent=2) + "\n", encoding="utf-8")
+    atomic_json(Path(args.out), prop)
     print(json.dumps({"status": "PROPOSAL_CREATED", "event_hash": prop["event_hash"]}, indent=2))
     return 0
 
@@ -143,7 +145,7 @@ def cmd_approve_change(args) -> int:
 
 def cmd_verify_cert(args) -> int:
     cert_doc = json.loads(Path(args.cert).read_text(encoding="utf-8"))
-    raw = Path(args.file).read_bytes() if args.file else None
+    raw = read_bytes(Path(args.file)) if args.file else None
     ok, msg = verify_audit_certificate(cert_doc, payment_file_bytes=raw, trusted_approver_pubkey=args.trusted_approver, trusted_head_hash=args.trusted_head)
     print(json.dumps({"valid": ok, "message": msg}, indent=2))
     return 0 if ok else 2
@@ -192,32 +194,33 @@ def build_parser() -> argparse.ArgumentParser:
 
     p_init = sub.add_parser("init-keys", help="Initialize encrypted Maker/Approver/Admin keystores.")
     p_init.add_argument("--org-name", required=True); p_init.add_argument("--out-dir", required=True)
-    p_init.add_argument("--maker-passphrase", required=True); p_init.add_argument("--approver-passphrase", required=True); p_init.add_argument("--admin-passphrase", required=True)
+    p_init.add_argument("--maker-passphrase", help="Synthetic automation only; omit for hidden prompt"); p_init.add_argument("--approver-passphrase", help="Synthetic automation only; omit for hidden prompt"); p_init.add_argument("--admin-passphrase", help="Synthetic automation only; omit for hidden prompt")
     p_init.set_defaults(func=cmd_init_keys)
 
     p_seed = sub.add_parser("seed", help="Seed lockfile from verified payment batch.")
     p_seed.add_argument("file"); p_seed.add_argument("--lockfile", required=True); p_seed.add_argument("--maker-key", required=True)
-    p_seed.add_argument("--maker-passphrase", required=True); p_seed.add_argument("--approver-key", required=True); p_seed.add_argument("--approver-passphrase", required=True)
+    p_seed.add_argument("--maker-passphrase", help="Synthetic automation only; omit for hidden prompt"); p_seed.add_argument("--approver-key", required=True); p_seed.add_argument("--approver-passphrase", help="Synthetic automation only; omit for hidden prompt")
     p_seed.add_argument("--verifier", default="Controller"); p_seed.add_argument("--rail", choices=sorted(PARSERS.keys())); p_seed.add_argument("--valacdos")
     p_seed.set_defaults(func=cmd_seed)
 
     p_pre = sub.add_parser("preflight", help="Run 10-rule pre-flight verification.")
-    p_pre.add_argument("file"); p_pre.add_argument("--lockfile", required=True); p_pre.add_argument("--maker-key", required=True); p_pre.add_argument("--maker-passphrase", required=True)
+    p_pre.add_argument("file"); p_pre.add_argument("--lockfile", required=True); p_pre.add_argument("--maker-key", required=True); p_pre.add_argument("--maker-passphrase", help="Synthetic automation only; omit for hidden prompt")
     p_pre.add_argument("--rail", choices=sorted(PARSERS.keys())); p_pre.add_argument("--eval-date"); p_pre.add_argument("--valacdos")
     p_pre.add_argument("--cert-out"); p_pre.add_argument("--html-out"); p_pre.add_argument("--approver-key"); p_pre.add_argument("--approver-passphrase"); p_pre.add_argument("--approver-name"); p_pre.add_argument("--override-reason")
     p_pre.add_argument("--trust-checkpoint", help="Independently reviewed registry checkpoint JSON")
+    p_pre.add_argument("--synthetic-demo", action="store_true", help="Explicitly allow unpinned synthetic evaluation; never payment authorisation")
     p_pre.set_defaults(func=cmd_preflight)
 
     p_prop = sub.add_parser("propose-change", help="Maker: create blinded .proposal.json.")
     for arg in ("--lockfile", "--maker-key", "--maker-passphrase", "--payee-id", "--payee-name", "--bank-id", "--account-id", "--oob-verifier", "--out"):
-        p_prop.add_argument(arg, required=True)
+        p_prop.add_argument(arg, required=not arg.endswith("passphrase"))
     p_prop.add_argument("--rail", required=True, choices=sorted(PARSERS.keys())); p_prop.add_argument("--oob-method", default="CALLBACK_ON_FILE_NUMBER")
     p_prop.add_argument("--oob-note", default=""); p_prop.add_argument("--history", default=""); p_prop.add_argument("--last-paid-date")
     p_prop.set_defaults(func=cmd_propose_change)
 
     p_app = sub.add_parser("approve-change", help="Approver: countersign .proposal.json.")
     for arg in ("--lockfile", "--proposal", "--approver-key", "--approver-passphrase"):
-        p_app.add_argument(arg, required=True)
+        p_app.add_argument(arg, required=not arg.endswith("passphrase"))
     p_app.set_defaults(func=cmd_approve_change)
 
     p_vc = sub.add_parser("verify-cert", help="Verify batchseal.cert.v1 offline.")
@@ -227,7 +230,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     p_ep = sub.add_parser("export-pack", help="Export signed Annual Compliance Pack (.zip).")
     p_ep.add_argument("--lockfile", required=True); p_ep.add_argument("--certs-dir"); p_ep.add_argument("--out", required=True)
-    p_ep.add_argument("--approver-key", required=True); p_ep.add_argument("--approver-passphrase", required=True)
+    p_ep.add_argument("--approver-key", required=True); p_ep.add_argument("--approver-passphrase", help="Synthetic automation only; omit for hidden prompt")
     p_ep.add_argument("--approver-name", default="Controller"); p_ep.add_argument("--period", default="FY2026")
     p_ep.set_defaults(func=cmd_export_pack)
 
@@ -250,7 +253,26 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main(argv=None) -> int:
     args = build_parser().parse_args(argv)
-    return args.func(args)
+    try:
+        roles = {"init-keys": ("maker", "approver", "admin"), "seed": ("maker", "approver"),
+                 "preflight": ("maker", "approver") if args.cert_out and args.approver_key else ("maker",)
+                 } if args.command == "preflight" else {"init-keys": ("maker", "approver", "admin"),
+                 "seed": ("maker", "approver"), "propose-change": ("maker",),
+                 "approve-change": ("approver",), "export-pack": ("approver",)}
+        for role in roles.get(args.command, ()):
+            name = role + "_passphrase"
+            if getattr(args, name, None) is None:
+                if not sys.stdin.isatty():
+                    raise ValueError("INTERACTIVE_SECRET_ENTRY_REQUIRED")
+                value = getpass.getpass(role.title() + " passphrase: ")
+                if args.command == "init-keys":
+                    if len(value) < 12 or value != getpass.getpass("Confirm passphrase: "):
+                        raise ValueError("PASSPHRASE_CONFIRMATION_OR_LENGTH_FAILED")
+                setattr(args, name, value)
+        return args.func(args)
+    except (ValueError, OSError, KeyError, TypeError):
+        print(json.dumps({"error": "OPERATION_REJECTED", "action": "Check inputs, trust pins, permissions and concurrent writers; no payment is authorised."}), file=sys.stderr)
+        return 2
 
 
 if __name__ == "__main__":

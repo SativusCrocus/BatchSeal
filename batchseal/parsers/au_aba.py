@@ -31,7 +31,11 @@ def parse_au_aba(raw_bytes: bytes, **_) -> ParsedPaymentFile:
             structural_errors.append(f"AU_ABA_RECORD_LEN_ERROR_LINE_{idx}: len={len(ln)}")
             continue
         rtype = ln[0]
+        if saw_trl and (True):
+            structural_errors.append(f"RECORD_AFTER_TRAILER_LINE_{idx}")
         if rtype == "0":
+            if saw_hdr or idx != 1:
+                structural_errors.append("MISPLACED_HEADER")
             saw_hdr = True
             batch_desc = ln[62:74].strip() or "ABA"
             eff_date = ln[74:80].strip()

@@ -18,11 +18,15 @@ from batchseal import (
     issue_audit_certificate,
     load_encrypted_key,
     render_certificate_html,
-    run_batchseal_preflight,
+    run_batchseal_preflight as production_preflight,
     save_encrypted_key,
     verify_audit_certificate,
 )
 from batchseal.cli import main as cli_main
+
+
+def run_batchseal_preflight(*args, **kwargs):
+    return production_preflight(*args, synthetic_demo=True, **kwargs)
 
 
 def build_nacha_file(batches, odfi_routing="021000021", company_name="MAPLEVILLE TOWN", company_id="1987654321") -> bytes:

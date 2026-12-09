@@ -29,6 +29,8 @@ def issue_audit_certificate(
         "payment_file_sha256": report.file_sha256,
         "lockfile_head_hash": report.lockfile_head_hash,
         "decision": report.decision,
+        "trust_mode": report.trust_mode,
+        "payment_authorisation": False,
         "entry_count": report.entry_count,
         "total_credit_cents": report.total_credit_minor,
         "total_debit_cents": report.total_debit_minor,
@@ -42,6 +44,8 @@ def issue_audit_certificate(
 
 
 def verify_audit_certificate(cert_doc: dict, payment_file_bytes: Optional[bytes] = None, *, trusted_approver_pubkey: Optional[str] = None, trusted_head_hash: Optional[str] = None) -> Tuple[bool, str]:
+    if not isinstance(cert_doc, dict):
+        return False, "MALFORMED_CERTIFICATE"
     payload = cert_doc.get("certificate")
     sig = cert_doc.get("signature_ed25519", "")
     if not isinstance(payload, dict) or not sig:
@@ -75,6 +79,7 @@ def render_certificate_html(cert_doc: dict) -> str:
 <p>Schema: {html.escape(c['certificate_schema'])} &middot; Issued: {html.escape(c['issued_at_utc'])}</p>
 <table>
 <tr><th>Decision</th><td><strong>{html.escape(c['decision'])}</strong></td></tr>
+<tr><th>Trust context</th><td>{html.escape(c.get("trust_mode", "LEGACY_UNPINNED"))}; not payment authorisation</td></tr>
 <tr><th>Payment Rail</th><td>{html.escape(c['rail'])}</td></tr>
 <tr><th>Entry Count</th><td>{c['entry_count']}</td></tr>
 <tr><th>Total Credits (minor units)</th><td>{c['total_credit_cents']:,}</td></tr>
@@ -86,5 +91,5 @@ def render_certificate_html(cert_doc: dict) -> str:
 <tr><th>Approver Public Key</th><td><code>{html.escape(c['approver_pubkey'])}</code></td></tr>
 <tr><th>Ed25519 Signature</th><td><code>{html.escape(sig)}</code></td></tr>
 </table>
-<p class="note">Zero raw bank account numbers are stored in this certificate. Verify offline via <code>batchseal verify-cert</code>. BatchSeal provides auditable technical controls supporting Nacha Subsection 2.2.4 and cyber-insurance workflows and does not shift UCC Article 4A liability or constitute fraud indemnification.</p>
+<p class="note">Zero raw bank account numbers are stored in this certificate. Verify offline via <code>batchseal verify-cert</code>. This is technical evidence, not payment authorisation, a completeness guarantee or regulatory certification.</p>
 </body></html>"""

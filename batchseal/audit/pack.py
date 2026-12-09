@@ -4,6 +4,7 @@ from __future__ import annotations
 import datetime
 import html
 import json
+import io
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 import zipfile
@@ -13,6 +14,7 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from batchseal.audit.certificate import render_certificate_html, verify_audit_certificate
 from batchseal.crypto.primitives import public_key_b64, sha256_hex, sign_payload, verify_signature
 from batchseal.engine.lockfile import PayeeLockfile
+from batchseal.storage import atomic_bytes, read_bytes
 
 
 def _render_compliance_summary_html(manifest: dict, sig_b64: str) -> str:
@@ -50,7 +52,7 @@ def export_annual_compliance_pack(
     approver_priv: Ed25519PrivateKey, approver_name: str,
     audit_period: str = "FY2026", generated_at_utc: Optional[str] = None,
 ) -> dict:
-    lockfile_bytes = lockfile_path.read_bytes()
+    lockfile_bytes = read_bytes(lockfile_path)
     lf = PayeeLockfile.from_dict(json.loads(lockfile_bytes.decode("utf-8")), b"")
     chain_ok, chain_errs = lf.verify_integrity()
     if not chain_ok:
@@ -68,7 +70,7 @@ def export_annual_compliance_pack(
 
     if certs_dir and certs_dir.exists():
         for cert_file in sorted(certs_dir.glob("*.cert.json")):
-            raw_cert = cert_file.read_bytes()
+            raw_cert = read_bytes(cert_file)
             cert_doc = json.loads(raw_cert.decode("utf-8"))
             cert_head = cert_doc.get("certificate", {}).get("lockfile_head_hash")
             if cert_head not in history:
@@ -114,17 +116,22 @@ def export_annual_compliance_pack(
     summary_html = _render_compliance_summary_html(manifest_payload, sig_b64).encode("utf-8")
 
     out_zip_path.parent.mkdir(parents=True, exist_ok=True)
-    with zipfile.ZipFile(out_zip_path, "w", zipfile.ZIP_DEFLATED) as zf:
+    output = io.BytesIO()
+    with zipfile.ZipFile(output, "w", zipfile.ZIP_DEFLATED) as zf:
         for rel_path, content in sorted(staged_files.items()):
             zf.writestr(rel_path, content)
         zf.writestr("COMPLIANCE_SUMMARY.html", summary_html)
         zf.writestr("PACK_MANIFEST.json", (json.dumps(manifest_doc, indent=2) + "\n").encode("utf-8"))
+    atomic_bytes(out_zip_path, output.getvalue())
     return manifest_doc
 
 
-def verify_compliance_pack(zip_path: Path, *, trusted_checkpoint: Optional[dict] = None) -> Tuple[bool, List[str]]:
+def _verify_compliance_pack(zip_path: Path, *, trusted_checkpoint: Optional[dict] = None) -> Tuple[bool, List[str]]:
     errors: List[str] = []
     with zipfile.ZipFile(zip_path, "r") as zf:
+        infos = zf.infolist()
+        if len(infos) > 3000 or sum(i.file_size for i in infos) > 32 * 1024 * 1024 or any(i.file_size > 8 * 1024 * 1024 for i in infos):
+            return False, ["PACK_RESOURCE_LIMIT"]
         names = set(zf.namelist())
         if len(names) != len(zf.namelist()):
             return False, ["DUPLICATE_PACK_MEMBERS"]
@@ -133,6 +140,11 @@ def verify_compliance_pack(zip_path: Path, *, trusted_checkpoint: Optional[dict]
         manifest_doc = json.loads(zf.read("PACK_MANIFEST.json").decode("utf-8"))
         manifest = manifest_doc.get("manifest", {})
         sig = manifest_doc.get("signature_ed25519", "")
+        covered = manifest.get("file_sha256", {})
+        if "payees.lock.json" not in covered or names != set(covered) | {"PACK_MANIFEST.json", "COMPLIANCE_SUMMARY.html"}:
+            return False, ["UNBOUND_PACK_MEMBERS"]
+        if zf.read("COMPLIANCE_SUMMARY.html") != _render_compliance_summary_html(manifest, sig).encode("utf-8"):
+            return False, ["SUMMARY_MISMATCH"]
         if manifest.get("pack_schema") != "batchseal.pack.v1":
             errors.append("UNSUPPORTED_PACK_SCHEMA")
         if not verify_signature(manifest.get("approver_pubkey", ""), manifest, sig):
@@ -167,3 +179,12 @@ def verify_compliance_pack(zip_path: Path, *, trusted_checkpoint: Optional[dict]
                 if not ok_c:
                     errors.append(f"CERT_INVALID_{rel_path}: {msg_c}")
     return (len(errors) == 0), errors
+
+
+def verify_compliance_pack(zip_path, *, trusted_checkpoint=None):
+    try:
+        # Bound compressed input as well as advertised expanded lengths.
+        return _verify_compliance_pack(io.BytesIO(read_bytes(zip_path, 32 * 1024 * 1024)),
+                                       trusted_checkpoint=trusted_checkpoint)
+    except (ValueError, TypeError, KeyError, AttributeError, OSError, zipfile.BadZipFile, RecursionError):
+        return False, ["MALFORMED_OR_UNREADABLE_PACK"]

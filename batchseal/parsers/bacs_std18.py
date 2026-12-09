@@ -30,9 +30,15 @@ def parse_uk_bacs_std18(
     work_code, proc_date, serial_num = "1 DAILY", "", "BACS"
     calc_deb_tot = calc_cred_tot = calc_deb_cnt = calc_cred_cnt = payee_seq = 0
 
+    labels_seen = []
     for idx, ln in enumerate(lines, 1):
+        if flags["UTL1"]:
+            structural_errors.append("RECORD_AFTER_BACS_TRAILER")
         prefix = ln[:4]
         if prefix in flags:
+            if flags[prefix]:
+                structural_errors.append("DUPLICATE_BACS_LABEL")
+            labels_seen.append(prefix)
             flags[prefix] = True
             if len(ln) != 80:
                 structural_errors.append(f"BACS_LABEL_LEN_ERROR_LINE_{idx}: {prefix} len={len(ln)}")
@@ -54,6 +60,8 @@ def parse_uk_bacs_std18(
                 if utl_cred_cnt != calc_cred_cnt:
                     structural_errors.append("BACS_UTL1_CREDIT_COUNT_MISMATCH")
         else:
+            if not flags["UHL1"] or flags["EOF1"]:
+                structural_errors.append("MISPLACED_BACS_DATA")
             if len(ln) not in (100, 106):
                 structural_errors.append(f"BACS_DATA_RECORD_LEN_ERROR_LINE_{idx}: len={len(ln)}")
                 continue
@@ -93,6 +101,8 @@ def parse_uk_bacs_std18(
                 currency="GBP", effective_date=proc_date, trace_or_e2e_id=user_ref,
             ))
 
+    if labels_seen != list(flags):
+        structural_errors.append("BACS_LABEL_ORDER_INVALID")
     for lbl, seen in flags.items():
         if not seen:
             structural_errors.append(f"BACS_MISSING_LABEL_{lbl}")

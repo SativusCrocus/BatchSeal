@@ -13,7 +13,7 @@ from batchseal.parsers import PARSERS, SYNTHETIC_UK_MODULUS_TABLE
 from batchseal.parsers.checksums import levenshtein, name_skeleton
 
 
-def run_batchseal_preflight(
+def _run_preflight(
     raw_bytes: bytes,
     rail: str,
     lockfile: PayeeLockfile,
@@ -117,6 +117,8 @@ def run_batchseal_preflight(
             for locked_skel, locked_rec in by_skel.items():
                 if not skel or not locked_skel:
                     continue
+                if abs(len(skel) - len(locked_skel)) > 2:
+                    continue
                 dist = levenshtein(skel, locked_skel)
                 max_len = max(len(skel), len(locked_skel))
                 if dist <= 2 and max_len >= 6 and (dist / max_len) <= 0.25:
@@ -180,3 +182,21 @@ def run_batchseal_preflight(
         total_credit_minor=total_cred, total_debit_minor=total_deb,
         findings=findings, elapsed_ms=(time.perf_counter() - t0) * 1000.0,
     )
+
+
+def run_batchseal_preflight(raw_bytes, rail, lockfile, org_hmac_key, *args,
+                            synthetic_demo=False, **kwargs):
+    """Fail closed at the public decision boundary; demos require explicit opt-in."""
+    pinned = kwargs.get("trusted_checkpoint") is not None
+    try:
+        if not pinned and not synthetic_demo:
+            raise ValueError("INDEPENDENT_TRUST_CHECKPOINT_REQUIRED")
+        report = _run_preflight(raw_bytes, rail, lockfile, org_hmac_key, *args, **kwargs)
+        report.trust_mode = "PINNED" if pinned and not synthetic_demo else "UNPINNED_SYNTHETIC_ONLY"
+        return report
+    except (ValueError, TypeError, KeyError, AttributeError, IndexError, OverflowError, RecursionError):
+        # Never echo untrusted parser/registry data into logs or an exception response.
+        return PreFlightReport("BLOCK_FAIL_CLOSED", rail, sha256_hex(raw_bytes), "", 0, 0, 0,
+            [Finding("R10_UNVERIFIABLE_INPUT", "CRITICAL", None, "SYSTEM",
+                     "INDEPENDENT_TRUST_CHECKPOINT_REQUIRED" if not pinned and not synthetic_demo
+                     else "INVALID_OR_UNVERIFIABLE_INPUT")], 0, "UNVERIFIABLE")
