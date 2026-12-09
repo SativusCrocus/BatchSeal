@@ -56,6 +56,7 @@ class TestWeek2AndWeek3(unittest.TestCase):
 
             with tempfile.TemporaryDirectory() as td:
                 root = Path(td)
+                srv.workspace = root.resolve()
                 vault = root / "vault"
                 certs = root / "certs"
                 batch_b64 = base64.b64encode(_sample_nacha()).decode("ascii")

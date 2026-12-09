@@ -13,6 +13,7 @@ from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives.kdf.scrypt import Scrypt
 
 from batchseal.crypto.primitives import canonical_json, public_key_b64, sha256_hex, sign_payload, verify_signature
+from batchseal.storage import atomic_json, exclusive_lock
 
 
 def _derive_key(passphrase: str, salt: bytes, n: int = 2**14, r: int = 8, p: int = 1) -> bytes:
@@ -46,12 +47,11 @@ def save_encrypted_key(
         "cipher": {"algo": "AES-256-GCM", "nonce_b64": base64.b64encode(nonce).decode("ascii")},
         "ciphertext_b64": base64.b64encode(ct).decode("ascii"),
     }
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(doc, indent=2) + "\n", encoding="utf-8")
-    try:
-        os.chmod(path, 0o600)
-    except OSError:
-        pass
+    path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    with exclusive_lock(path):
+        if path.exists() or path.is_symlink():
+            raise FileExistsError("KEYSTORE_ALREADY_EXISTS")
+        atomic_json(path, doc)
     return doc
 
 
@@ -59,7 +59,9 @@ def load_encrypted_key(path: Path, passphrase: str) -> Tuple[Ed25519PrivateKey, 
     doc = json.loads(path.read_text(encoding="utf-8"))
     role = doc["role"]
     kdf_cfg = doc["kdf"]
-    salt = base64.b64decode(kdf_cfg["salt_b64"])
+    if doc.get("keystore_schema") != "batchseal.keystore.v1" or kdf_cfg.get("algo") != "scrypt" or (kdf_cfg.get("n"), kdf_cfg.get("r"), kdf_cfg.get("p")) != (2**14, 8, 1) or doc["cipher"].get("algo") != "AES-256-GCM":
+        raise ValueError("UNSUPPORTED_KEYSTORE_PARAMETERS")
+    salt = base64.b64decode(kdf_cfg["salt_b64"], validate=True)
     nonce = base64.b64decode(doc["cipher"]["nonce_b64"])
     ct = base64.b64decode(doc["ciphertext_b64"])
     aes_key = _derive_key(passphrase, salt, n=kdf_cfg["n"], r=kdf_cfg["r"], p=kdf_cfg["p"])

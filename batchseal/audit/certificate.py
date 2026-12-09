@@ -7,7 +7,7 @@ from typing import Optional, Tuple
 
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
-from batchseal.crypto.primitives import sha256_hex, sign_payload, verify_signature
+from batchseal.crypto.primitives import public_key_b64, sha256_hex, sign_payload, verify_signature
 from batchseal.models import PreFlightReport
 
 
@@ -19,6 +19,8 @@ def issue_audit_certificate(
     override_reason: Optional[str] = None,
     issued_at_utc: Optional[str] = None,
 ) -> dict:
+    if public_key_b64(approver_priv) != approver_pub_b64:
+        raise ValueError("APPROVER_KEY_MISMATCH")
     ts = issued_at_utc or datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     payload = {
         "certificate_schema": "batchseal.cert.v1",
@@ -39,13 +41,17 @@ def issue_audit_certificate(
     return {"certificate": payload, "signature_ed25519": sign_payload(approver_priv, payload)}
 
 
-def verify_audit_certificate(cert_doc: dict, payment_file_bytes: Optional[bytes] = None) -> Tuple[bool, str]:
+def verify_audit_certificate(cert_doc: dict, payment_file_bytes: Optional[bytes] = None, *, trusted_approver_pubkey: Optional[str] = None, trusted_head_hash: Optional[str] = None) -> Tuple[bool, str]:
     payload = cert_doc.get("certificate")
     sig = cert_doc.get("signature_ed25519", "")
     if not isinstance(payload, dict) or not sig:
         return False, "MALFORMED_CERTIFICATE"
     if payload.get("certificate_schema") != "batchseal.cert.v1":
         return False, "UNSUPPORTED_CERTIFICATE_SCHEMA"
+    if trusted_approver_pubkey is not None and payload.get("approver_pubkey") != trusted_approver_pubkey:
+        return False, "UNTRUSTED_CERTIFICATE_SIGNER"
+    if trusted_head_hash is not None and payload.get("lockfile_head_hash") != trusted_head_hash:
+        return False, "UNTRUSTED_CERTIFICATE_HEAD"
     if not verify_signature(payload.get("approver_pubkey", ""), payload, sig):
         return False, "INVALID_ED25519_SIGNATURE"
     if payment_file_bytes is not None:

@@ -53,7 +53,9 @@ def cmd_validate(args) -> int:
 
 def cmd_init_keys(args) -> int:
     out_dir = Path(args.out_dir)
-    out_dir.mkdir(parents=True, exist_ok=True)
+    out_dir.mkdir(parents=True, exist_ok=True, mode=0o700)
+    if any((out_dir / name).exists() or (out_dir / name).is_symlink() for name in ("maker.key.json", "approver.key.json", "admin_recovery.key.json", "payees.lock.json")):
+        raise ValueError("VAULT_ALREADY_EXISTS")
     m_priv, m_pub = generate_keypair()
     a_priv, a_pub = generate_keypair()
     r_priv, r_pub = generate_keypair()
@@ -74,8 +76,8 @@ def cmd_seed(args) -> int:
     raw = Path(args.file).read_bytes()
     rail = args.rail or auto_detect_rail(raw)
     parsed = PARSERS[rail](raw, uk_modulus_table=_load_modulus(args.valacdos))
-    if parsed.structural_errors:
-        print(json.dumps({"error": "Invalid file", "errors": parsed.structural_errors}, indent=2), file=sys.stderr)
+    if parsed.structural_errors or parsed.rail_warnings or not parsed.entries or lf.data["events"]:
+        print(json.dumps({"error": "Seed requires an empty registry and clean nonempty batch", "errors": parsed.structural_errors}, indent=2), file=sys.stderr)
         return 2
     ts = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     today = datetime.date.today().isoformat()
@@ -93,16 +95,18 @@ def cmd_seed(args) -> int:
 
 
 def cmd_preflight(args) -> int:
-    _, _, org_hmac = load_encrypted_key(Path(args.maker_key), args.maker_passphrase)
+    _, maker_pub, org_hmac = load_encrypted_key(Path(args.maker_key), args.maker_passphrase)
     lf = PayeeLockfile.load(Path(args.lockfile), org_hmac)
     raw = Path(args.file).read_bytes()
     rail = args.rail or auto_detect_rail(raw)
-    rep = run_batchseal_preflight(raw, rail, lf, org_hmac, eval_date=args.eval_date or datetime.date.today().isoformat(), uk_modulus_table=_load_modulus(args.valacdos))
-    out = {"decision": rep.decision, "rail": rep.rail, "file_sha256": rep.file_sha256,
+    rep = run_batchseal_preflight(raw, rail, lf, org_hmac, eval_date=args.eval_date or datetime.date.today().isoformat(), uk_modulus_table=_load_modulus(args.valacdos), trusted_maker_pubkey=maker_pub, trusted_checkpoint=json.loads(Path(args.trust_checkpoint).read_text(encoding="utf-8")) if args.trust_checkpoint else None)
+    out = {"trust_mode": "PINNED" if args.trust_checkpoint else "UNPINNED_SYNTHETIC_ONLY", "decision": rep.decision, "rail": rep.rail, "file_sha256": rep.file_sha256,
            "lockfile_head_hash": rep.lockfile_head_hash, "entry_count": rep.entry_count,
            "elapsed_ms": round(rep.elapsed_ms, 2), "findings": [f.__dict__ for f in rep.findings]}
     if args.cert_out and args.approver_key and args.approver_passphrase:
         a_priv, a_pub, _ = load_encrypted_key(Path(args.approver_key), args.approver_passphrase)
+        if a_pub != lf.current_keys()[1]:
+            raise PermissionError("CERTIFICATE_SIGNER_NOT_ACTIVE_APPROVER")
         cert = issue_audit_certificate(rep, a_priv, a_pub, args.approver_name or "Controller", override_reason=args.override_reason)
         Path(args.cert_out).write_text(json.dumps(cert, indent=2) + "\n", encoding="utf-8")
         if args.html_out:
@@ -140,7 +144,7 @@ def cmd_approve_change(args) -> int:
 def cmd_verify_cert(args) -> int:
     cert_doc = json.loads(Path(args.cert).read_text(encoding="utf-8"))
     raw = Path(args.file).read_bytes() if args.file else None
-    ok, msg = verify_audit_certificate(cert_doc, payment_file_bytes=raw)
+    ok, msg = verify_audit_certificate(cert_doc, payment_file_bytes=raw, trusted_approver_pubkey=args.trusted_approver, trusted_head_hash=args.trusted_head)
     print(json.dumps({"valid": ok, "message": msg}, indent=2))
     return 0 if ok else 2
 
@@ -156,13 +160,19 @@ def cmd_export_pack(args) -> int:
 
 
 def cmd_verify_pack(args) -> int:
-    ok, errs = verify_compliance_pack(Path(args.pack))
+    ok, errs = verify_compliance_pack(Path(args.pack), trusted_checkpoint=json.loads(Path(args.trust_checkpoint).read_text(encoding="utf-8")) if args.trust_checkpoint else None)
     print(json.dumps({"valid": ok, "errors": errs}, indent=2))
     return 0 if ok else 2
 
 
+def cmd_checkpoint(args) -> int:
+    lf = PayeeLockfile.load(Path(args.lockfile), b"")
+    print(json.dumps(lf.trust_checkpoint(), indent=2))
+    return 0
+
+
 def cmd_ui(args) -> int:
-    srv, port = create_local_server(args.port)
+    srv, port = create_local_server(args.port, workspace=Path(args.workspace))
     print(f"BatchSeal Local Pro UI listening on 127.0.0.1 port {port} (Ctrl+C to stop)")
     try:
         srv.serve_forever()
@@ -195,6 +205,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_pre.add_argument("file"); p_pre.add_argument("--lockfile", required=True); p_pre.add_argument("--maker-key", required=True); p_pre.add_argument("--maker-passphrase", required=True)
     p_pre.add_argument("--rail", choices=sorted(PARSERS.keys())); p_pre.add_argument("--eval-date"); p_pre.add_argument("--valacdos")
     p_pre.add_argument("--cert-out"); p_pre.add_argument("--html-out"); p_pre.add_argument("--approver-key"); p_pre.add_argument("--approver-passphrase"); p_pre.add_argument("--approver-name"); p_pre.add_argument("--override-reason")
+    p_pre.add_argument("--trust-checkpoint", help="Independently reviewed registry checkpoint JSON")
     p_pre.set_defaults(func=cmd_preflight)
 
     p_prop = sub.add_parser("propose-change", help="Maker: create blinded .proposal.json.")
@@ -211,6 +222,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     p_vc = sub.add_parser("verify-cert", help="Verify batchseal.cert.v1 offline.")
     p_vc.add_argument("cert"); p_vc.add_argument("--file")
+    p_vc.add_argument("--trusted-approver"); p_vc.add_argument("--trusted-head")
     p_vc.set_defaults(func=cmd_verify_cert)
 
     p_ep = sub.add_parser("export-pack", help="Export signed Annual Compliance Pack (.zip).")
@@ -221,10 +233,16 @@ def build_parser() -> argparse.ArgumentParser:
 
     p_vp = sub.add_parser("verify-pack", help="Verify Annual Compliance Pack (.zip) offline.")
     p_vp.add_argument("pack")
+    p_vp.add_argument("--trust-checkpoint")
     p_vp.set_defaults(func=cmd_verify_pack)
+
+    p_cp = sub.add_parser("checkpoint", help="Export a registry checkpoint for independent review and storage.")
+    p_cp.add_argument("--lockfile", required=True)
+    p_cp.set_defaults(func=cmd_checkpoint)
 
     p_ui = sub.add_parser("ui", help="Launch 127.0.0.1 localhost Pro Web UI.")
     p_ui.add_argument("--port", type=int, default=8765)
+    p_ui.add_argument("--workspace", default=".", help="Restrict desktop file paths to this directory")
     p_ui.set_defaults(func=cmd_ui)
 
     return p

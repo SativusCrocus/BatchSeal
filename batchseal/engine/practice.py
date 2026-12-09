@@ -10,6 +10,7 @@ from typing import Dict, List
 from batchseal.crypto.keystore import save_encrypted_key
 from batchseal.crypto.primitives import generate_keypair
 from batchseal.engine.lockfile import PayeeLockfile
+from batchseal.storage import atomic_json, exclusive_lock
 
 
 class PracticeVaultManager:
@@ -27,7 +28,7 @@ class PracticeVaultManager:
 
     def _save_index(self, idx: Dict[str, dict]) -> None:
         self.root_dir.mkdir(parents=True, exist_ok=True)
-        self.index_path.write_text(json.dumps(idx, indent=2) + "\n", encoding="utf-8")
+        atomic_json(self.index_path, idx)
 
     def list_clients(self) -> List[dict]:
         return list(self._load_index().values())
@@ -46,6 +47,13 @@ class PracticeVaultManager:
             raise ValueError("INVALID_CLIENT_SLUG: use 1-63 lowercase ASCII letters, digits or hyphens")
         if client_slug in {"con", "prn", "aux", "nul", *(f"com{i}" for i in range(1, 10)), *(f"lpt{i}" for i in range(1, 10))}:
             raise ValueError("INVALID_CLIENT_SLUG: reserved device name")
+        self.root_dir.mkdir(parents=True, exist_ok=True, mode=0o700)
+        with exclusive_lock(self.index_path):
+            return self._provision_locked(client_slug, client_name, maker_passphrase, approver_passphrase, admin_passphrase)
+
+    def _provision_locked(self, client_slug, client_name, maker_passphrase, approver_passphrase, admin_passphrase):
+        if self.index_path.is_symlink():
+            raise ValueError("UNSAFE_PRACTICE_INDEX")
         idx = self._load_index()
         if client_slug in idx:
             raise ValueError(f"CLIENT_VAULT_ALREADY_EXISTS: {client_slug}")

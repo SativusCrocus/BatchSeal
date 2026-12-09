@@ -13,6 +13,7 @@ from batchseal.crypto.primitives import (
     sha256_hex, sign_payload, verify_signature,
 )
 from batchseal.parsers.checksums import name_skeleton
+from batchseal.storage import atomic_json, exclusive_lock
 
 
 class PayeeLockfile:
@@ -37,6 +38,7 @@ class PayeeLockfile:
             "events": [],
         }
         self._org_hmac_key = org_hmac_key
+        self._loaded_digest = None
 
     @classmethod
     def from_dict(cls, data: dict, org_hmac_key: bytes) -> "PayeeLockfile":
@@ -52,11 +54,52 @@ class PayeeLockfile:
 
     @classmethod
     def load(cls, path: Path, org_hmac_key: bytes) -> "PayeeLockfile":
-        return cls.from_dict(json.loads(path.read_text(encoding="utf-8")), org_hmac_key)
+        raw = path.read_bytes()
+        obj = cls.from_dict(json.loads(raw), org_hmac_key)
+        obj._loaded_digest = sha256_hex(raw)
+        return obj
 
     def save(self, path: Path) -> None:
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(json.dumps(self.data, indent=2) + "\n", encoding="utf-8")
+        path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+        with exclusive_lock(path):
+            if path.is_symlink():
+                raise ValueError("SYMLINK_REGISTRY_REJECTED")
+            actual = sha256_hex(path.read_bytes()) if path.exists() else None
+            if actual != self._loaded_digest:
+                raise ValueError("LOCKFILE_CONCURRENT_WRITE_OR_EXISTING_REGISTRY")
+            ok, errors = self.verify_integrity()
+            if not ok:
+                raise ValueError(f"LOCKFILE_INTEGRITY_FAILED: {errors}")
+            atomic_json(path, self.data)
+            self._loaded_digest = sha256_hex(path.read_bytes())
+
+    def trust_checkpoint(self) -> dict:
+        """Export only after independent review; store outside the registry directory."""
+        ok, errors = self.verify_integrity()
+        if not ok:
+            raise ValueError(f"LOCKFILE_INTEGRITY_FAILED: {errors}")
+        return {"schema": "batchseal.trust.v1", "org_name": self.data["org_name"],
+                "maker_pubkey": self.data["maker_pubkey"],
+                "approver_pubkey": self.data["approver_pubkey"],
+                "admin_recovery_pubkey": self.data.get("admin_recovery_pubkey"),
+                "head_hash": self.head_hash()}
+
+    def verify_checkpoint(self, checkpoint: dict) -> bool:
+        return self.trust_checkpoint() == checkpoint
+
+    def approver_history(self) -> dict:
+        """Map each verified registry head to its active Approver."""
+        ok, errors = self.verify_integrity()
+        if not ok:
+            raise ValueError(f"LOCKFILE_INTEGRITY_FAILED: {errors}")
+        approver = self.data["approver_pubkey"]
+        result = {"0" * 64: approver}
+        for event in self.data["events"]:
+            body = event["body"]
+            if body.get("action") == "ROTATE_KEY" and body.get("rotated_role") == "APPROVER":
+                approver = body["new_pubkey"]
+            result[event["event_hash"]] = approver
+        return result
 
     def head_hash(self) -> str:
         return "0" * 64 if not self.data["events"] else self.data["events"][-1]["event_hash"]
@@ -99,6 +142,8 @@ class PayeeLockfile:
         bank_id: str, account_id: str, historical_amounts_minor: List[int], last_paid_date: str,
         oob_method: str, oob_verifier: str, oob_note: str, timestamp: str,
     ) -> dict:
+        if not self.verify_integrity()[0]:
+            raise ValueError("LOCKFILE_INTEGRITY_FAILED")
         active_maker, _ = self.current_keys()
         if public_key_b64(maker_priv) != active_maker:
             raise PermissionError("DUAL_CONTROL_VIOLATION: Invalid Maker key.")
@@ -110,6 +155,8 @@ class PayeeLockfile:
         return create_proposal(maker_priv, body)
 
     def approve_proposal(self, proposal: dict, approver_priv: Ed25519PrivateKey) -> str:
+        if not self.verify_integrity()[0]:
+            raise ValueError("LOCKFILE_INTEGRITY_FAILED")
         active_maker, active_approver = self.current_keys()
         a_pub = public_key_b64(approver_priv)
         if a_pub != active_approver or a_pub == active_maker:
@@ -118,6 +165,8 @@ class PayeeLockfile:
         if not ok:
             raise PermissionError(f"PROPOSAL_VERIFICATION_FAILED: {msg}")
         body = proposal["body"]
+        if body.get("action") != "UPSERT_PAYEE":
+            raise ValueError("UNSUPPORTED_PROPOSAL_ACTION")
         if body.get("seq") != len(self.data["events"]) + 1 or body.get("prev_hash") != self.head_hash():
             raise ValueError("LOCKFILE_STATE_DRIFT: Proposal sequence or prev_hash does not match lockfile head.")
         event_hash = proposal["event_hash"]
@@ -152,6 +201,8 @@ class PayeeLockfile:
         admin_recovery_priv: Ed25519PrivateKey, surviving_priv: Ed25519PrivateKey,
         reason: str, timestamp: str,
     ) -> str:
+        if not self.verify_integrity()[0]:
+            raise ValueError("LOCKFILE_INTEGRITY_FAILED")
         if rotated_role not in ("MAKER", "APPROVER"):
             raise ValueError("rotated_role must be MAKER or APPROVER")
         admin_pub = self.data.get("admin_recovery_pubkey")
@@ -188,7 +239,9 @@ class PayeeLockfile:
         m_pub = self.data.get("maker_pubkey", "")
         a_pub = self.data.get("approver_pubkey", "")
         admin_pub = self.data.get("admin_recovery_pubkey", "")
-        if not m_pub or not a_pub or m_pub == a_pub:
+        if self.data.get("schema_version") != "batchseal.lock.v1" or not isinstance(self.data.get("events"), list):
+            return False, ["LOCKFILE_SCHEMA_INVALID"]
+        if not m_pub or not a_pub or m_pub == a_pub or admin_pub in (m_pub, a_pub):
             return False, ["LOCKFILE_DUAL_CONTROL_KEYS_INVALID"]
         expected_prev = "0" * 64
         for idx, ev in enumerate(self.data.get("events", []), 1):
@@ -202,6 +255,11 @@ class PayeeLockfile:
                 errors.append(f"LOCKFILE_BODY_MODIFIED_AT_{idx}")
             if body.get("action", "UPSERT_PAYEE") == "ROTATE_KEY":
                 surviving_role = body.get("surviving_role", "")
+                rotated = body.get("rotated_role")
+                if rotated not in ("MAKER", "APPROVER") or surviving_role != ("APPROVER" if rotated == "MAKER" else "MAKER"):
+                    errors.append(f"LOCKFILE_ROTATION_ROLE_INVALID_AT_{idx}")
+                if not body.get("new_pubkey") or body.get("new_pubkey") in (admin_pub, a_pub if rotated == "MAKER" else m_pub):
+                    errors.append(f"LOCKFILE_ROTATION_KEY_INVALID_AT_{idx}")
                 expected_surv = a_pub if surviving_role == "APPROVER" else m_pub
                 if not admin_pub or not verify_signature(admin_pub, {"event_hash": recomputed, "role": "ADMIN_RECOVERY"}, ev.get("admin_sig", "")):
                     errors.append(f"LOCKFILE_ADMIN_SIG_INVALID_AT_{idx}")
@@ -214,6 +272,8 @@ class PayeeLockfile:
                 if m_pub == a_pub:
                     errors.append(f"LOCKFILE_ROTATED_DUAL_CONTROL_VIOLATION_AT_{idx}")
             else:
+                if body.get("action") != "UPSERT_PAYEE":
+                    errors.append(f"LOCKFILE_ACTION_INVALID_AT_{idx}")
                 if not verify_signature(m_pub, {"event_hash": recomputed, "role": "MAKER"}, ev.get("maker_sig", "")):
                     errors.append(f"LOCKFILE_MAKER_SIG_INVALID_AT_{idx}")
                 if not verify_signature(a_pub, {"event_hash": recomputed, "role": "APPROVER"}, ev.get("approver_sig", "")):

@@ -22,18 +22,30 @@ def run_batchseal_preflight(
     dual_approval_threshold_cents: int = 1_000_000,
     hard_cap_cents: int = 5_000_000,
     dormancy_days: int = 180,
-    eval_date: str = "2026-12-04",
+    eval_date: Optional[str] = None,
     uk_modulus_table: Optional[List[Tuple[int, int, str, List[int]]]] = SYNTHETIC_UK_MODULUS_TABLE,
+    trusted_checkpoint: Optional[dict] = None,
+    trusted_maker_pubkey: Optional[str] = None,
 ) -> PreFlightReport:
     t0 = time.perf_counter()
     findings: List[Finding] = []
     prior_obligations = prior_batch_obligations or set()
 
-    ok_lock, lock_errs = lockfile.verify_integrity()
+    try:
+        ok_lock, lock_errs = lockfile.verify_integrity()
+        if ok_lock and trusted_checkpoint is not None and not lockfile.verify_checkpoint(trusted_checkpoint):
+            ok_lock, lock_errs = False, ["TRUST_CHECKPOINT_MISMATCH"]
+        if ok_lock and trusted_maker_pubkey is not None and lockfile.current_keys()[0] != trusted_maker_pubkey:
+            ok_lock, lock_errs = False, ["TRUSTED_MAKER_KEY_MISMATCH"]
+        if ok_lock and (not isinstance(org_hmac_key, bytes) or len(org_hmac_key) != 32):
+            ok_lock, lock_errs = False, ["INVALID_ORGANISATION_HMAC_KEY"]
+        head = lockfile.head_hash()
+    except (ValueError, TypeError, KeyError, AttributeError, IndexError):
+        ok_lock, lock_errs, head = False, ["MALFORMED_LOCKFILE"], ""
     if not ok_lock:
         for e in lock_errs:
             findings.append(Finding("R10_LOCKFILE_TAMPER_FAIL_CLOSED", "CRITICAL", None, "SYSTEM", e))
-        return PreFlightReport("BLOCK_FAIL_CLOSED", rail, sha256_hex(raw_bytes), lockfile.head_hash(), 0, 0, 0, findings, (time.perf_counter() - t0) * 1000.0)
+        return PreFlightReport("BLOCK_FAIL_CLOSED", rail, sha256_hex(raw_bytes), head, 0, 0, 0, findings, (time.perf_counter() - t0) * 1000.0)
 
     parser = PARSERS.get(rail)
     if parser is None:
@@ -41,13 +53,15 @@ def run_batchseal_preflight(
         return PreFlightReport("BLOCK_FAIL_CLOSED", rail, sha256_hex(raw_bytes), lockfile.head_hash(), 0, 0, 0, findings, (time.perf_counter() - t0) * 1000.0)
 
     parsed = parser(raw_bytes, uk_modulus_table=uk_modulus_table)
+    if not parsed.entries:
+        findings.append(Finding("R09_STRUCTURAL_INTEGRITY", "CRITICAL", None, "FILE", "NO_PAYMENT_ENTRIES"))
     for err in parsed.structural_errors:
         findings.append(Finding("R09_STRUCTURAL_INTEGRITY", "CRITICAL", None, "FILE", err))
     for warn in parsed.rail_warnings:
         findings.append(Finding("R09_NACHA_2026_COMPLIANCE", "HIGH", None, "BATCH", warn))
 
     by_id, by_skel, locked_by_fp = lockfile.materialized_state()
-    eval_dt = datetime.date.fromisoformat(eval_date)
+    eval_dt = datetime.date.fromisoformat(eval_date) if eval_date else datetime.date.today()
     batch_fp_to_payees: Dict[str, set] = {}
     batch_seen_obligations: set = set()
     batch_payee_payments: Dict[str, List[Tuple[int, int, str]]] = {}

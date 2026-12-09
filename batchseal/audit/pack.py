@@ -58,6 +58,9 @@ def export_annual_compliance_pack(
 
     ts = generated_at_utc or datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     approver_pub = public_key_b64(approver_priv)
+    history = lf.approver_history()
+    if approver_pub != lf.current_keys()[1]:
+        raise ValueError("PACK_SIGNER_NOT_ACTIVE_APPROVER")
     cert_entries: List[dict] = []
     file_hashes: Dict[str, str] = {"payees.lock.json": sha256_hex(lockfile_bytes)}
     staged_files: Dict[str, bytes] = {"payees.lock.json": lockfile_bytes}
@@ -67,7 +70,10 @@ def export_annual_compliance_pack(
         for cert_file in sorted(certs_dir.glob("*.cert.json")):
             raw_cert = cert_file.read_bytes()
             cert_doc = json.loads(raw_cert.decode("utf-8"))
-            ok_c, msg_c = verify_audit_certificate(cert_doc)
+            cert_head = cert_doc.get("certificate", {}).get("lockfile_head_hash")
+            if cert_head not in history:
+                raise ValueError("CERTIFICATE_REGISTRY_HEAD_UNKNOWN")
+            ok_c, msg_c = verify_audit_certificate(cert_doc, trusted_approver_pubkey=history[cert_head])
             if not ok_c:
                 raise ValueError(f"Certificate {cert_file.name} invalid: {msg_c}")
             c = cert_doc["certificate"]
@@ -116,10 +122,12 @@ def export_annual_compliance_pack(
     return manifest_doc
 
 
-def verify_compliance_pack(zip_path: Path) -> Tuple[bool, List[str]]:
+def verify_compliance_pack(zip_path: Path, *, trusted_checkpoint: Optional[dict] = None) -> Tuple[bool, List[str]]:
     errors: List[str] = []
     with zipfile.ZipFile(zip_path, "r") as zf:
         names = set(zf.namelist())
+        if len(names) != len(zf.namelist()):
+            return False, ["DUPLICATE_PACK_MEMBERS"]
         if "PACK_MANIFEST.json" not in names or "payees.lock.json" not in names:
             return False, ["MISSING_REQUIRED_PACK_FILES"]
         manifest_doc = json.loads(zf.read("PACK_MANIFEST.json").decode("utf-8"))
@@ -139,11 +147,23 @@ def verify_compliance_pack(zip_path: Path) -> Tuple[bool, List[str]]:
         ok_lf, lf_errs = lf.verify_integrity()
         if not ok_lf:
             errors.extend(lf_errs)
+        if not ok_lf:
+            return False, errors
+        if trusted_checkpoint is not None and not lf.verify_checkpoint(trusted_checkpoint):
+            errors.append("TRUST_CHECKPOINT_MISMATCH")
+        if manifest.get("approver_pubkey") != lf.current_keys()[1]:
+            errors.append("PACK_SIGNER_NOT_ACTIVE_APPROVER")
+        history = lf.approver_history()
         if lf.head_hash() != manifest.get("lockfile_head_hash"):
             errors.append("LOCKFILE_HEAD_HASH_MISMATCH")
         for rel_path in names:
             if rel_path.startswith("certs/") and rel_path.endswith(".cert.json"):
-                ok_c, msg_c = verify_audit_certificate(json.loads(zf.read(rel_path).decode("utf-8")))
+                cert_doc = json.loads(zf.read(rel_path).decode("utf-8"))
+                cert_head = cert_doc.get("certificate", {}).get("lockfile_head_hash")
+                if cert_head not in history or rel_path not in manifest.get("file_sha256", {}):
+                    errors.append(f"CERT_UNBOUND_{rel_path}")
+                    continue
+                ok_c, msg_c = verify_audit_certificate(cert_doc, trusted_approver_pubkey=history[cert_head])
                 if not ok_c:
                     errors.append(f"CERT_INVALID_{rel_path}: {msg_c}")
     return (len(errors) == 0), errors
