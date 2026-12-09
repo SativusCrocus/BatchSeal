@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 from pathlib import Path
 from typing import Dict, List
 
@@ -40,14 +41,25 @@ class PracticeVaultManager:
         approver_passphrase: str,
         admin_passphrase: str,
     ) -> dict:
+        # A slug is a directory name, never a user-supplied filesystem path.
+        if not re.fullmatch(r"[a-z0-9][a-z0-9-]{0,62}", client_slug):
+            raise ValueError("INVALID_CLIENT_SLUG: use 1-63 lowercase ASCII letters, digits or hyphens")
+        if client_slug in {"con", "prn", "aux", "nul", *(f"com{i}" for i in range(1, 10)), *(f"lpt{i}" for i in range(1, 10))}:
+            raise ValueError("INVALID_CLIENT_SLUG: reserved device name")
         idx = self._load_index()
         if client_slug in idx:
             raise ValueError(f"CLIENT_VAULT_ALREADY_EXISTS: {client_slug}")
         if len(idx) >= self.max_clients:
             raise ValueError(f"PRACTICE_TIER_LIMIT_REACHED: max {self.max_clients} isolated client vaults")
 
-        cdir = self.root_dir / "clients" / client_slug
-        cdir.mkdir(parents=True, exist_ok=True)
+        clients = self.root_dir / "clients"
+        clients.mkdir(parents=True, exist_ok=True, mode=0o700)
+        if clients.is_symlink() or clients.resolve().parent != self.root_dir.resolve():
+            raise ValueError("UNSAFE_CLIENT_DIRECTORY")
+        cdir = clients / client_slug
+        # An existing directory (including a symlink or unindexed vault) must
+        # never be reused or have its signing keys replaced.
+        cdir.mkdir(mode=0o700, exist_ok=False)
         m_priv, m_pub = generate_keypair()
         a_priv, a_pub = generate_keypair()
         r_priv, r_pub = generate_keypair()

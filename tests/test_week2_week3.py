@@ -46,7 +46,7 @@ class TestWeek2AndWeek3(unittest.TestCase):
 
             def post_json(path, payload):
                 conn = HTTPConnection("127.0.0.1", port, timeout=5)
-                conn.request("POST", path, body=json.dumps(payload).encode("utf-8"), headers={"Content-Type": "application/json"})
+                conn.request("POST", path, body=json.dumps(payload).encode("utf-8"), headers={"Content-Type": "application/json", "X-BatchSeal-Token": srv.session_token})
                 resp = conn.getresponse()
                 data = json.loads(resp.read().decode("utf-8"))
                 conn.close()

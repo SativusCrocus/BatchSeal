@@ -7,6 +7,7 @@ from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import os
+import secrets
 from pathlib import Path
 from typing import Any, Dict, Tuple
 
@@ -124,7 +125,7 @@ LOCAL_UI_HTML = """<!DOCTYPE html>
 <script>
 function showTab(id, btn){document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active'));document.querySelectorAll('nav button').forEach(b=>b.classList.remove('active'));document.getElementById('tab-'+id).classList.add('active');btn.classList.add('active');}
 async function readFileB64(id){const f=document.getElementById(id).files[0];if(!f)return null;const buf=await f.arrayBuffer();let s='';new Uint8Array(buf).forEach(b=>s+=String.fromCharCode(b));return btoa(s);}
-async function postJSON(u,b){const r=await fetch(u,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)});return await r.json();}
+async function postJSON(u,b){const r=await fetch(u,{method:'POST',headers:{'Content-Type':'application/json','X-BatchSeal-Token':'__BATCHSEAL_SESSION_TOKEN__'},body:JSON.stringify(b)});return await r.json();}
 async function runInspect(){const b64=await readFileB64('pf-file');if(!b64)return;document.getElementById('pf-out').textContent=JSON.stringify(await postJSON('/api/inspect',{file_b64:b64,rail:document.getElementById('pf-rail').value||null}),null,2);}
 async function runPreflight(){const b64=await readFileB64('pf-file');if(!b64)return;document.getElementById('pf-out').textContent=JSON.stringify(await postJSON('/api/preflight',{file_b64:b64,rail:document.getElementById('pf-rail').value||null,lockfile:document.getElementById('pf-lockfile').value,maker_key:document.getElementById('pf-mkey').value,maker_passphrase:document.getElementById('pf-mpass').value}),null,2);}
 async function runInitKeys(){document.getElementById('vk-out').textContent=JSON.stringify(await postJSON('/api/init-keys',{org_name:document.getElementById('vk-org').value,out_dir:document.getElementById('vk-dir').value,maker_passphrase:document.getElementById('vk-mpass').value,approver_passphrase:document.getElementById('vk-apass').value,admin_passphrase:document.getElementById('vk-rpass').value}),null,2);}
@@ -151,18 +152,36 @@ class BatchSealLocalHandler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(raw)
 
+    def _trusted_host(self) -> bool:
+        return self.headers.get_all("Host") == [f"127.0.0.1:{self.server.server_address[1]}"]
+
     def _read_json(self) -> Dict[str, Any]:
-        length = int(self.headers.get("Content-Length", "0"))
-        body = self.rfile.read(length) if length > 0 else b"{}"
-        return json.loads(body.decode("utf-8"))
+        if self.headers.get("Transfer-Encoding") or len(self.headers.get_all("Content-Length", [])) != 1:
+            raise ValueError("INVALID_REQUEST_LENGTH")
+        length = int(self.headers["Content-Length"])
+        if not 0 < length <= 16 * 1024 * 1024:
+            raise ValueError("INVALID_REQUEST_LENGTH")
+        body = self.rfile.read(length)
+        if len(body) != length:
+            raise ValueError("INCOMPLETE_REQUEST")
+        req = json.loads(body.decode("utf-8"))
+        if not isinstance(req, dict):
+            raise ValueError("JSON_OBJECT_REQUIRED")
+        return req
 
     def do_GET(self) -> None:
+        if not self._trusted_host():
+            self._send_json(403, {"error": "UNTRUSTED_HOST"})
+            return
         if self.path in ("/", "/index.html"):
-            raw = LOCAL_UI_HTML.encode("utf-8")
+            raw = LOCAL_UI_HTML.replace("__BATCHSEAL_SESSION_TOKEN__", self.server.session_token).encode("utf-8")
             self.send_response(HTTPStatus.OK)
             self.send_header("Content-Type", "text/html; charset=utf-8")
             self.send_header("Content-Length", str(len(raw)))
-            self.send_header("Content-Security-Policy", "default-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self' data:;")
+            self.send_header("Content-Security-Policy", "default-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.send_header("X-Frame-Options", "DENY")
             self.end_headers()
             self.wfile.write(raw)
         elif self.path == "/api/health":
@@ -171,6 +190,18 @@ class BatchSealLocalHandler(BaseHTTPRequestHandler):
             self._send_json(404, {"error": "NOT_FOUND"})
 
     def do_POST(self) -> None:
+        expected_origin = f"http://127.0.0.1:{self.server.server_address[1]}"
+        origins = self.headers.get_all("Origin", [])
+        if not self._trusted_host() or (origins and origins != [expected_origin]):
+            self._send_json(403, {"error": "UNTRUSTED_ORIGIN_OR_HOST"})
+            return
+        tokens = self.headers.get_all("X-BatchSeal-Token", [])
+        if len(tokens) != 1 or not secrets.compare_digest(tokens[0].encode("utf-8"), self.server.session_token.encode("ascii")):
+            self._send_json(403, {"error": "INVALID_SESSION_TOKEN"})
+            return
+        if self.headers.get_content_type() != "application/json":
+            self._send_json(415, {"error": "JSON_REQUIRED"})
+            return
         try:
             req = self._read_json()
             if self.path == "/api/inspect":
@@ -284,4 +315,5 @@ class BatchSealLocalHandler(BaseHTTPRequestHandler):
 
 def create_local_server(port: int = 8765) -> Tuple[ThreadingHTTPServer, int]:
     srv = ThreadingHTTPServer(("127.0.0.1", port), BatchSealLocalHandler)
+    srv.session_token = secrets.token_urlsafe(32)
     return srv, srv.server_address[1]
