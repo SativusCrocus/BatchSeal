@@ -247,15 +247,19 @@ class BatchSealLocalHandler(BaseHTTPRequestHandler):
             return
         try:
             req = self._read_json()
+            entitlement = None
+            if self.server.licensed and self.path != "/api/license":
+                from batchseal.licensing.offline import LicenseStore
+                entitlement = LicenseStore(self.server.workspace / "licensing", self.server.vendor_pubkey).status()
+                if self.path in {"/api/init-keys", "/api/seed", "/api/propose", "/api/approve"} and "desktop" not in entitlement["features"]:
+                    raise ValueError("SIGNED_PRO_ENTITLEMENT_REQUIRED")
             if self.path == "/api/practice":
                 from batchseal.desktop.practice import PracticeService
-                if self.server.licensed:
-                    from batchseal.licensing.offline import LicenseStore
-                    entitlement = LicenseStore(self.server.workspace / "licensing", self.server.vendor_pubkey).status()
+                if entitlement is not None:
                     # Safety operations and access to existing evidence remain available after expiry.
                     if req.get("action") in {"create", "restore", "propose", "approve"} and "clients" not in entitlement["features"]:
                         raise ValueError("SIGNED_PRACTICE_ENTITLEMENT_REQUIRED")
-                result = PracticeService(self.server.workspace / "practice", self.server.session_token).handle(req)
+                result = PracticeService(self.server.workspace / "practice", self.server.session_token, allow_signed_evidence=entitlement is None or "signed_evidence" in entitlement["features"]).handle(req)
                 self._send_json(200, result)
             elif self.path == "/api/license":
                 from batchseal.licensing.offline import LicenseStore
@@ -326,7 +330,7 @@ class BatchSealLocalHandler(BaseHTTPRequestHandler):
                     "total_credit_minor": rep.total_credit_minor, "total_debit_minor": rep.total_debit_minor,
                     "elapsed_ms": round(rep.elapsed_ms, 2), "findings": [f.__dict__ for f in rep.findings],
                 }
-                if req.get("cert_out") and req.get("approver_key") and req.get("approver_passphrase"):
+                if req.get("cert_out") and req.get("approver_key") and req.get("approver_passphrase") and (entitlement is None or "signed_evidence" in entitlement["features"]):
                     a_priv, a_pub, _ = load_encrypted_key(self._workspace_path(req["approver_key"]), req["approver_passphrase"])
                     if a_pub != lf.current_keys()[1]:
                         raise PermissionError("CERTIFICATE_SIGNER_NOT_ACTIVE_APPROVER")
@@ -360,8 +364,8 @@ class BatchSealLocalHandler(BaseHTTPRequestHandler):
             elif self.path == "/api/verify-cert":
                 cert_doc = json.loads(self._workspace_path(req["cert"]).read_text(encoding="utf-8"))
                 raw = base64.b64decode(req["file_b64"], validate=True) if req.get("file_b64") else None
-                ok, msg = verify_audit_certificate(cert_doc, payment_file_bytes=raw)
-                self._send_json(200, {"valid": ok, "message": msg})
+                ok, msg = verify_audit_certificate(cert_doc, payment_file_bytes=raw, trusted_approver_pubkey=req.get("trusted_approver"), trusted_head_hash=req.get("trusted_head"))
+                self._send_json(200, {"valid": ok, "message": msg, "verification_scope": "PINNED_SIGNATURE" if req.get("trusted_approver") and req.get("trusted_head") else "SIGNATURE_INTEGRITY_ONLY"})
             elif self.path == "/api/export-pack":
                 a_priv, _, _ = load_encrypted_key(self._workspace_path(req["approver_key"]), req["approver_passphrase"])
                 doc = export_annual_compliance_pack(

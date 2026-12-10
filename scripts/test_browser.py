@@ -34,7 +34,7 @@ def run():
                 form.locator('[name=verifier]').fill('Synthetic reviewer')
                 form.locator('[name=maker_passphrase]').fill('synthetic-maker-password')
                 form.get_by_role('button', name='Create blinded proposal').click()
-                expect(page.locator('#proposal-preview')).to_contain_text('account_fingerprint')
+                expect(page.locator('#proposal-preview')).to_contain_text('Account fingerprint:')
                 expect(page.locator('#proposal-preview')).not_to_contain_text('12345678')
                 form = page.locator('#approve-form')
                 form.locator('[name=approver_passphrase]').fill('synthetic-approver-password')
@@ -55,6 +55,8 @@ def run():
                 form = page.locator('#verify-form')
                 form.locator('[name=file]').set_input_files({"name": "synthetic.csv", "mimeType": "text/csv", "buffer": b"BACS,123456,12345678,Example Supplies,1.01,INV1\n"})
                 form.locator('[name=maker_passphrase]').fill('synthetic-maker-password')
+                form.locator('summary').click()
+                form.locator('[name=approver_passphrase]').fill('synthetic-approver-password')
                 form.get_by_role('button', name='Run verification').click()
                 expect(page.locator('#decision h2')).to_have_text('PASS')
                 form.locator('[name=file]').set_input_files({"name": "synthetic-swap.csv", "mimeType": "text/csv", "buffer": b"BACS,123456,87654321,Example Supplies,1.01,INV1\n"})
@@ -62,6 +64,51 @@ def run():
                 form.get_by_role('button', name='Run verification').click()
                 expect(page.locator('#decision h2')).to_have_text('BLOCK FAIL CLOSED')
                 expect(page.locator('#findings')).to_contain_text('R01_ACCOUNT_CHANGED')
+                page.get_by_role('button', name='History & incidents', exact=True).click()
+                form = page.locator('#review-form')
+                form.locator('[name=record_id]').select_option(index=1)
+                form.locator('[name=note]').fill('Synthetic account substitution investigated; file rejected.')
+                form.get_by_role('button', name='Record review without changing decision').click()
+                expect(page.locator('#history-list')).to_contain_text('Reviewed; decision unchanged')
+                form = page.locator('#export-form')
+                form.locator('[name=approver_passphrase]').fill('synthetic-approver-password')
+                with page.expect_download() as pack_download:
+                    form.get_by_role('button', name='Download signed evidence pack').click()
+                pack_path = Path(directory) / 'evidence.zip'
+                pack_download.value.save_as(pack_path)
+                from batchseal.audit.pack import verify_compliance_pack
+                assert verify_compliance_pack(pack_path, trusted_checkpoint=json.loads(cp.read_text()))[0]
+                page.get_by_role('button', name='Trust & recovery', exact=True).click()
+                form = page.locator('#backup-form')
+                form.locator('[name=backup_passphrase]').fill('synthetic-backup-password')
+                with page.expect_download() as backup_download:
+                    form.get_by_role('button', name='Download encrypted backup').click()
+                backup_path = Path(directory) / 'synthetic.bsbackup'
+                backup_download.value.save_as(backup_path)
+                form = page.locator('#restore-form')
+                form.locator('[name=client_slug]').fill('recovered')
+                form.locator('[name=file]').set_input_files(backup_path)
+                form.locator('[name=backup_passphrase]').fill('synthetic-backup-password')
+                form.locator('[name=checkpoint]').set_input_files(cp)
+                form.locator('[name=confirmation]').fill('recovered')
+                form.get_by_role('button', name='Restore new client vault').click()
+                expect(page.locator('#client-label')).to_contain_text('/ recovered')
+                expect(page.locator('#trust-state')).to_contain_text('CHECKPOINT MISSING OR STALE')
+                form = page.locator('#archive-form')
+                form.locator('[name=confirmation]').fill('recovered')
+                form.get_by_role('button', name='Archive client', exact=True).click()
+                expect(page.locator('#status')).to_contain_text('archived.')
+                form.locator('[name=confirmation]').fill('recovered')
+                form.get_by_role('button', name='Restore archived client').click()
+                expect(page.locator('#status')).to_contain_text('restored to active.')
+                page.get_by_role('button', name='Beneficiaries & approval').click()
+                page.locator('#propose-form [name=payee_name]').fill('CLIENT A UNFINISHED DRAFT')
+                page.locator('#propose-form [name=maker_passphrase]').fill('synthetic-secret-draft')
+                page.locator('#client').select_option('alpha')
+                expect(page.locator('#client-label')).to_contain_text('/ alpha')
+                expect(page.locator('#propose-form [name=payee_name]')).to_have_value('Example Supplies')
+                expect(page.locator('#propose-form [name=maker_passphrase]')).to_have_value('')
+                page.get_by_role('button', name='Overview', exact=True).click()
                 if os.environ.get('BATCHSEAL_SCREENSHOT'):
                     page.screenshot(path=os.environ['BATCHSEAL_SCREENSHOT'], full_page=True)
                 page.get_by_role('button', name='Clear selection & secrets').click()
@@ -74,7 +121,7 @@ def run():
                 browser.close()
         finally:
             srv.shutdown();srv.server_close();thread.join(timeout=5)
-    print('Browser E2E: creation, proposal, approval, checkpoint, PASS, substitution BLOCK, secret clearing, responsive layout and zero external requests passed.')
+    print('Browser E2E: creation, dual approval, checkpoint, PASS/BLOCK, incident review, signed evidence, encrypted backup/restore, archive/unarchive, client draft clearing, responsive layout and zero external requests passed.')
 
 
 if __name__ == '__main__':

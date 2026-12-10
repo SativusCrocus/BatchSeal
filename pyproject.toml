@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=68.0", "wheel"]
+requires = ["setuptools>=77.0", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -7,7 +7,7 @@ name = "batchseal-core"
 version = "0.5.0rc1"
 description = "Local-first, zero-custody cryptographic pre-flight verification gate for outbound ACH, Bacs, ISO 20022 pain.001, ABA, CPA-005, and UK bank CSV payment batches."
 readme = "README.md"
-license = {text = "Apache-2.0"}
+license = "Apache-2.0"
 requires-python = ">=3.10"
 authors = [{name = "Sulaiman Balogun"}]
 keywords = ["nacha", "ach", "bacs", "iso20022", "pain001", "bec", "fraud-prevention", "ed25519", "payments"]

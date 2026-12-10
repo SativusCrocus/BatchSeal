@@ -26,13 +26,14 @@ def now():
 
 
 class PracticeService:
-    def __init__(self, root: Path, secret: str):
+    def __init__(self, root: Path, secret: str, allow_signed_evidence=True):
         if root.is_symlink():
             raise ValueError("SYMLINK_PRACTICE_ROOT_REJECTED")
         self.root = root.resolve()
         self.root.mkdir(parents=True, exist_ok=True, mode=0o700)
         self.manager = PracticeVaultManager(self.root)
         self.secret = secret.encode()
+        self.allow_signed_evidence = allow_signed_evidence
 
     def context(self, slug):
         return hmac.new(self.secret, slug.encode(), hashlib.sha256).hexdigest()
@@ -195,11 +196,13 @@ class PracticeService:
                 if report.decision == "PASS":
                     report.decision = "HOLD_FOR_APPROVAL"
                 record["report"] = asdict(report)
-            if req.get("approver_passphrase"):
+            if req.get("approver_passphrase") and self.allow_signed_evidence:
                 approver, pub, _ = self._key(cdir, "APPROVER", req["approver_passphrase"], lf)
                 cert = issue_audit_certificate(report, approver, pub, req.get("approver_name", "Pilot approver"))
                 atomic_json(self._file(cdir, f"certs/{record['id']}.cert.json"), cert)
                 record["certificate"] = cert
+            if req.get("approver_passphrase") and not self.allow_signed_evidence:
+                record["certificate_notice"] = "PRO_ENTITLEMENT_REQUIRED_FINDINGS_UNCHANGED"
             records.append(record)
             atomic_json(self._file(cdir, "history.json"), records)
             return {"status": "VERIFIED", "record": record, "payment_authorisation": False}

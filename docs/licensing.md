@@ -7,7 +7,8 @@ No entitlement is consulted by the deterministic payment engine. Expiry never su
 weakens trust requirements, changes a BLOCK/HOLD, or hides existing evidence.
 
 The default dashboard is explicitly a synthetic pilot. `batchseal ui --licensed --vendor-key ...`
-uses signed v2 entitlements to gate Practice client provisioning, restore and enrolment. Existing
+uses signed v2 entitlements to gate Practice client provisioning, restore and enrolment. Pro entitlements gate single-vault desktop enrolment and creation of new signed certificates;
+Core preflight still returns every finding when certificate creation is unavailable. Existing
 client inspection, verification, incident notes, backup and evidence access remain available after
 expiry. This is a commercial convenience boundary, not DRM against a machine owner modifying code.
 Single-vault CLI workflows remain in the open core. No paid support availability is asserted.

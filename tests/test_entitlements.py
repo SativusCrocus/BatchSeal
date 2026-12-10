@@ -53,3 +53,19 @@ class Entitlements(unittest.TestCase):
         self.assertFalse(LIVE_CHECKOUT_ENABLED)
         self.assertEqual(classify_activation_response({"error": {"code": "license_expired"}}), "REJECTED")
         self.assertEqual(classify_activation_response({"install": {"id": 1}, "license": {"id": 1}}), "FULFILMENT_REVIEW_REQUIRED")
+
+    def test_expired_entitlement_never_changes_security_findings(self):
+        import base64
+        from batchseal.desktop.practice import PracticeService
+        from test_security_boundaries import RAW, RAIL
+        from test_practice_workflows import PASSWORDS
+        service = PracticeService(Path(self.temp.name) / 'practice', 'session', allow_signed_evidence=False)
+        service.handle({'action': 'create', 'client_slug': 'alpha', 'client_name': 'Synthetic', **PASSWORDS})
+        state = service.handle({'action': 'select', 'client_slug': 'alpha'})
+        result = service.handle({'action': 'verify', 'client_slug': 'alpha', 'context': state['context'],
+            'expected_head': state['head'], 'file_b64': base64.b64encode(RAW).decode(), 'rail': RAIL,
+            'maker_passphrase': PASSWORDS['maker_passphrase'], 'approver_passphrase': PASSWORDS['approver_passphrase']})
+        self.assertEqual(result['record']['report']['decision'], 'BLOCK_FAIL_CLOSED')
+        self.assertTrue(result['record']['report']['findings'])
+        self.assertNotIn('certificate', result['record'])
+        self.assertIn('FINDINGS_UNCHANGED', result['record']['certificate_notice'])

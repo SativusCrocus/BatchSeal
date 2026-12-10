@@ -1,4 +1,4 @@
-# Project state — 2026-12-09
+# Project state — 2026-12-10
 
 ## Current milestone
 Security and Practice milestones implemented; release validation and documentation in progress.
@@ -25,19 +25,31 @@ fail closed; stale locks require investigation, never automatic deletion.
 ## Practice and licensing implementation
 Client-bound local dashboard, explicit checkpoint import, verification/history/incidents, signed evidence export, encrypted backup/restore, archive/unarchive and Recovery plus surviving-role rotation are implemented. Device-bound signed v2 offline entitlements implement serial replay checks, expiry, grace, bounded refresh, renewal and signed revocation import. Licensed mode gates client provisioning/enrolment while preserving safety operations. Default pilot remains explicitly synthetic.
 
-## Outstanding
-Finish client dashboard, isolated history/evidence/backup/recovery flows and E2E tests.
-Finish signed entitlement activation/renewal/revocation boundary with synthetic fixtures.
-Build packages, cross-platform CI, security scans, checksums, operational documentation.
-Push logical commits to PR #1, inspect CI. No production release or merge.
+## Current release verification
+Remote CI at e63c8fd passed Chromium E2E, security scans, wheel install, Linux native build,
+Windows native build/tests and Linux Python 3.11/3.12/3.14. Python 3.10 failed because the
+lock selected pycparser 3.12 (requires Python 3.11); pin is being corrected to compatible 3.11.
+macOS jobs used retired macos-14 runners; moved to supported macos-15. Duplicate branch push/PR
+runs removed. Local expanded suite is 30 tests, all passing before the dependency correction.
 
-## External blockers
-Independent cryptographic/security review; authoritative bank layout and modulus exception
-validation; Windows/macOS Intel/Linux execution through CI; signing certificates and Apple
-notarisation credentials; merchant configuration and genuine sandbox purchase/refund tests;
-commercial terms and support ownership. Existing legacy Recovery keystores lack HMAC recovery
-material and require a separately secured Maker-key backup for disaster recovery.
+Pending continuation edits add Pro certificate/desktop gates without suppressing findings,
+readable proposal review, licence status, client-switch draft clearing and modern package metadata.
+
+## Outstanding engineering
+Verify the corrected dependency lock on Python 3.10 and macOS CI. Expand browser coverage for
+client switching and backup/restore. Rebuild final artifacts, verify source/artifact checksums,
+update PR #1 description and record final CI. Prepare signing automation without credentials.
+No new application architecture or reimplementation is needed.
+
+## External production blockers
+Independent cryptographic/security review; authoritative bank layout and complete UK modulus
+exception validation; physical Windows 11/macOS Intel/target OS acceptance; Developer ID,
+notarisation and Authenticode credentials; merchant configuration and genuine sandbox purchase,
+refund/renewal tests; commercial terms and private support ownership. Legacy Recovery keystores
+lack HMAC material and need a separately secured Maker-key backup. Same-OS-user compromise and
+filesystem races remain explicitly outside the enforced boundary, requiring independent review.
 
 ## Exact next actions
-Run full tests; complete Practice API/UI and exercise two synthetic clients end to end.
-Then implement entitlement lifecycle and locked distribution workflows; update this record.
+Commit the compatible lock and runner fixes with the verified pending entitlement/UI changes.
+Inspect new CI, repair any failures, complete browser journeys and final release artifact checks.
+Keep PR #1 draft; do not merge, enable checkout or publish a production release.
