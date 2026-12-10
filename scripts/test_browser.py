@@ -85,6 +85,10 @@ def run():
                     form.get_by_role('button', name='Download encrypted backup').click()
                 backup_path = Path(directory) / 'synthetic.bsbackup'
                 backup_download.value.save_as(backup_path)
+                archive_form = page.locator('#archive-form')
+                archive_form.locator('[name=confirmation]').fill('alpha')
+                archive_form.get_by_role('button', name='Archive client', exact=True).click()
+                expect(page.locator('#status')).to_contain_text('archived.')
                 form = page.locator('#restore-form')
                 form.locator('[name=client_slug]').fill('recovered')
                 form.locator('[name=file]').set_input_files(backup_path)

@@ -74,6 +74,16 @@ class PracticeService:
             raise ValueError("KEY_DOES_NOT_BELONG_TO_ACTIVE_CLIENT_ROLE")
         return key, pub, org
 
+    def _ensure_no_active_duplicate(self, lf, except_slug=None):
+        identity = tuple(lf.data[k] for k in ("maker_pubkey", "approver_pubkey", "admin_recovery_pubkey"))
+        for meta in self.manager.list_clients():
+            if meta["client_slug"] == except_slug or meta.get("archived"):
+                continue
+            other = self._lockfile(self.manager.client_directory(meta["client_slug"]))
+            other_identity = tuple(other.data[k] for k in ("maker_pubkey", "approver_pubkey", "admin_recovery_pubkey"))
+            if identity == other_identity:
+                raise ValueError("ARCHIVE_ORIGINAL_CLIENT_BEFORE_RECOVERY")
+
     def _details(self, slug, cdir, lf):
         checkpoint_path = contained_path(self.root, f"trust/{slug}.json")
         checkpoint = read_json(checkpoint_path) if checkpoint_path.exists() else None
@@ -113,6 +123,8 @@ class PracticeService:
         if req.get("expected_head") != lf.head_hash():
             raise ValueError("CLIENT_STATE_CHANGED_RESELECT_AND_REVIEW")
         if action in ("archive", "unarchive"):
+            if action == "unarchive":
+                self._ensure_no_active_duplicate(lf, except_slug=slug)
             self.manager.archive_client(slug, req.get("confirmation", ""), action == "archive")
             return {"status": "ARCHIVED" if action == "archive" else "RESTORED_TO_ACTIVE"}
         if action == "checkpoint":
@@ -252,6 +264,7 @@ class PracticeService:
         lf = PayeeLockfile.from_dict(json.loads(decoded["payees.lock.json"]), b"")
         if not lf.verify_checkpoint(req["checkpoint"]):
             raise ValueError("RESTORE_REQUIRES_CURRENT_INDEPENDENT_CHECKPOINT")
+        self._ensure_no_active_duplicate(lf)
         slug = req["client_slug"]
         if not re.fullmatch(r"[a-z0-9][a-z0-9-]{0,62}", slug) or req.get("confirmation") != slug:
             raise ValueError("INVALID_RESTORE_CLIENT_OR_CONFIRMATION")

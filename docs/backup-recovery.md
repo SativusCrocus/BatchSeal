@@ -9,8 +9,9 @@ and require a reviewed larger-backup design rather than silently truncating evid
 
 Test quarterly and before upgrades: create backup, restore into an unused slug in an isolated
 workspace, supply a separately authenticated current checkpoint, verify registry/head and role
-identities, explicitly import the reviewed pin, then run clean/swap synthetic checks. Restore never
-overwrites an existing client, and a stale checkpoint is rejected. A local copy of a checkpoint
+identities, explicitly import the reviewed pin, then run clean/swap synthetic checks. When restoring in the same workspace, archive the original first. A recovery preserves the
+same cryptographic identity and only one copy may be active. Unarchiving a duplicate is rejected.
+Restore never overwrites an existing client, and a stale checkpoint is rejected. A local copy of a checkpoint
 stored beside a backup is not independent rollback protection.
 
 New vault Recovery keystores include the organisation HMAC secret. Maker rotation needs Recovery

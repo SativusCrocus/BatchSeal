@@ -22,7 +22,7 @@ may be evaluated on one machine but that does not establish independent human au
 6. Add an incident note without account details, export signed evidence with the Approver key,
    and verify it against the external checkpoint using the CLI. Create a second client and
    confirm its keys, beneficiaries and history are distinct.
-7. Download an encrypted backup with a separate passphrase. Test restore into an unused slug,
+7. Download an encrypted backup with a separate passphrase. Archive the original, then test restore into an unused slug,
    supply the current external checkpoint, then explicitly import the reviewed checkpoint again.
 8. Archive/unarchive the client using typed confirmation. Archiving preserves data and disables
    mutations and verification. It is not deletion. Apply the agreed retention schedule separately.

@@ -2,3 +2,6 @@ cryptography==51.0.1
 cffi==2.1.1
 pycparser==3.11
 defusedxml==0.7.1
+
+# Required by cryptography on Python 3.10; explicit for a portable hash lock.
+typing-extensions==4.16.0

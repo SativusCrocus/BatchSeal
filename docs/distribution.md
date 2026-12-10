@@ -82,3 +82,18 @@ are separate and remain. Follow retention/deletion procedures before deleting wo
 Before upgrading, take an encrypted backup and independently protected current checkpoint,
 verify the candidate artifact, install into a new environment and test recovery with synthetic
 data. Do not overwrite an active workspace or downgrade its registry/checkpoint.
+
+## Prepared manual signing workflow
+
+`signing-candidate.yml` is manual-only and requires a dedicated operator-controlled Mac runner
+labelled `batchseal-signing`, with a provisioned Developer ID identity and notarytool keychain
+profile. No such runner or credentials are provisioned by this change. Configure required
+reviewers on `release-signing` and restrict who can dispatch before enabling it. The operator
+supplies an exact reviewed 40-character commit and checks its required CI manually. The workflow
+builds/tests that commit, signs nested Mach-O files, notarises a new DMG, staples/validates it,
+and uploads a short-lived candidate artifact. It never creates a GitHub release or deploys.
+
+`scripts/sign_macos_candidate.py ... --output ...` defaults to a dry run; `--execute` requires
+`BATCHSEAL_SIGNING_IDENTITY` and `BATCHSEAL_NOTARY_PROFILE`. The script has been exercised only
+in dry-run mode here. Actual hardened-runtime, signing/notarisation and clean-machine Gatekeeper
+acceptance remain blocked on legitimate credentials and independent release approval.

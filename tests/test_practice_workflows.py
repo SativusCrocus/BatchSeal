@@ -53,6 +53,7 @@ class PracticeWorkflows(unittest.TestCase):
         self.assertTrue(verify_compliance_pack(dest, trusted_checkpoint=cp)[0])
         backup = self.call("backup", backup_passphrase="separate-synthetic-backup")
         self.assertNotIn(b"EXAMPLE", base64.b64decode(backup["file_b64"]))
+        self.call("archive", confirmation="alpha")
         restored = self.service.handle({"action": "restore", "client_slug": "recovered", "confirmation": "recovered",
             "file_b64": backup["file_b64"], "backup_passphrase": "separate-synthetic-backup", "checkpoint": cp})
         self.assertIn("RESTORED", restored["status"])
@@ -124,3 +125,32 @@ class PracticeWorkflows(unittest.TestCase):
         result = self.call("verify", file_b64=base64.b64encode(RAW).decode(), rail=RAIL, maker_passphrase="new-synthetic-maker-password")
         self.assertEqual(result["record"]["report"]["decision"], "PASS")
         self.assertEqual(len(list((self.root / "practice/clients/alpha/retired").glob('*.key.json'))), 1)
+
+    def test_interrupted_committed_rotation_can_be_finished_without_untrusted_key(self):
+        from unittest.mock import patch
+        self.enroll()
+        with patch('batchseal.storage.atomic_bytes', side_effect=OSError('synthetic interrupted promotion')):
+            with self.assertRaises(OSError):
+                self.call('rotate', role='MAKER', admin_passphrase=PASSWORDS['admin_passphrase'],
+                    surviving_passphrase=PASSWORDS['approver_passphrase'], new_passphrase='new-synthetic-maker-password', confirmation='alpha')
+        self.select('alpha')
+        self.assertTrue((self.root / 'practice/clients/alpha/rotation-next.key.json').exists())
+        self.call('finish-rotation', admin_passphrase=PASSWORDS['admin_passphrase'], confirmation='alpha')
+        self.select('alpha')
+        self.call('checkpoint', checkpoint=self.selected['checkpoint_candidate'], confirmation='alpha')
+        result = self.call('verify', file_b64=base64.b64encode(RAW).decode(), rail=RAIL, maker_passphrase='new-synthetic-maker-password')
+        self.assertEqual(result['record']['report']['decision'], 'PASS')
+        self.assertFalse((self.root / 'practice/clients/alpha/rotation-next.key.json').exists())
+
+    def test_recovery_cannot_create_two_active_vaults_with_identical_keys(self):
+        cp = self.enroll()
+        backup = self.call('backup', backup_passphrase='separate-synthetic-backup')
+        request = {'action': 'restore', 'client_slug': 'recovered', 'confirmation': 'recovered',
+                   'file_b64': backup['file_b64'], 'backup_passphrase': 'separate-synthetic-backup', 'checkpoint': cp}
+        with self.assertRaisesRegex(ValueError, 'ARCHIVE_ORIGINAL'):
+            self.service.handle(request)
+        self.call('archive', confirmation='alpha')
+        self.service.handle(request)
+        self.select('alpha')
+        with self.assertRaisesRegex(ValueError, 'ARCHIVE_ORIGINAL'):
+            self.call('unarchive', confirmation='alpha')

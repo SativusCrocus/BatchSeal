@@ -28,9 +28,9 @@ Client-bound local dashboard, explicit checkpoint import, verification/history/i
 ## Current release verification
 Remote CI at e63c8fd passed Chromium E2E, security scans, wheel install, Linux native build,
 Windows native build/tests and Linux Python 3.11/3.12/3.14. Python 3.10 failed because the
-lock selected pycparser 3.12 (requires Python 3.11); pin is being corrected to compatible 3.11.
-macOS jobs used retired macos-14 runners; moved to supported macos-15. Duplicate branch push/PR
-runs removed. Local expanded suite is 30 tests, all passing before the dependency correction.
+lock selected pycparser 3.12 (requires Python 3.11); pin corrected to compatible 3.11 and the Python 3.10-only typing-extensions dependency explicitly locked.
+macOS jobs used retired macos-14 runners; moved to supported macos-15, with Intel native build added. Duplicate branch push/PR
+runs removed. Local expanded suite is now 32 passing tests, including interrupted rotation repair and duplicate-active-recovery prevention.
 
 Pending continuation edits add Pro certificate/desktop gates without suppressing findings,
 readable proposal review, licence status, client-switch draft clearing and modern package metadata.
@@ -38,7 +38,7 @@ readable proposal review, licence status, client-switch draft clearing and moder
 ## Outstanding engineering
 Verify the corrected dependency lock on Python 3.10 and macOS CI. Expand browser coverage for
 client switching and backup/restore. Rebuild final artifacts, verify source/artifact checksums,
-update PR #1 description and record final CI. Prepare signing automation without credentials.
+update PR #1 description and record final CI. Manual signing/notarisation workflow and dry-run script are prepared, unconfigured and not executed. Frozen UI smoke now verifies actual packaged routes.
 No new application architecture or reimplementation is needed.
 
 ## External production blockers
@@ -53,3 +53,5 @@ filesystem races remain explicitly outside the enforced boundary, requiring inde
 Commit the compatible lock and runner fixes with the verified pending entitlement/UI changes.
 Inspect new CI, repair any failures, complete browser journeys and final release artifact checks.
 Keep PR #1 draft; do not merge, enable checkout or publish a production release.
+
+Recovery now requires archiving an active original before restoring the same identities into another vault. Client-switch drafts reset. Expanded Chromium journeys passed on the earlier corrected commit; the final added recovery rule awaits CI.
