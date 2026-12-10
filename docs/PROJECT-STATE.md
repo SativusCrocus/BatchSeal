@@ -6,8 +6,10 @@ The synthetic Practice release candidate is implemented on
 Original recovery base: `5b68e8a40f0242a14ea028e44f2dee30c18feced`.
 All 11 CI jobs passed at `5bb12934aae221a2e2a2a4e4a1bfc90382cc1ce5`:
 https://github.com/SativusCrocus/BatchSeal/actions/runs/48574820853
-The final commercial-state fallback and source-archive completeness fixes are locally
-verified; their remote CI and final artifact rebuild are the remaining engineering checks.
+Commercial-state fallback and source-archive completeness are locally verified. The new
+remote run passed browser/security/package checks, all Linux/Windows tests and their native
+builds; macOS completion and final candidate checksums remain to be recorded.
+https://github.com/SativusCrocus/BatchSeal/actions/runs/48591678485
 No production release, merge or live billing is authorised.
 
 ## Completed implementation
@@ -40,7 +42,7 @@ No production release, merge or live billing is authorised.
 ## Validation
 - Local macOS ARM64 / Python 3.14: 34 tests passed, preserving original assertions. This
   includes 1,000 deterministic malformed-parser samples and actual licensed HTTP verification
-  with corrupt commercial state. Bandit: zero findings; tracked-file credential scan passed.
+  with corrupt commercial state, nested JSON and extreme timestamp handling. Bandit: zero findings; tracked-file credential scan passed.
 - Previous complete remote matrix: Ubuntu Python 3.10/3.11/3.12/3.14, Windows Python 3.12,
   macOS ARM Python 3.12, Intel Mac tests, four native builds and packaged loopback UI smoke.
 - Chromium CI end-to-end: client setup, enrolment, reviewed pin, PASS/account-swap BLOCK,
@@ -48,8 +50,9 @@ No production release, merge or live billing is authorised.
   client-switch clearing, responsive layout and no external payment-workflow requests.
 - Runtime pip-audit: no known vulnerabilities. Gitleaks historical scan: no detected leaks.
   These automated checks are not an independent audit or guarantee of absence.
-- Local wheel/sdist/native builds succeeded; two wheels from the preceding candidate were
-  byte-identical. Final rebuilt artifacts will be checked again after the final code commit.
+- Local wheel/sdist/native builds and fresh wheel/sdist installs succeeded. Two wheels at
+  c20a658 were byte-identical. Source and artifact manifests verified; signing dry-run
+  inspected 52 Mach-O files without signing. Rebuild after any subsequent code changes.
 - Local standalone Chromium is sandbox-blocked; real browser automation ran successfully
   in CI. In-app browser separately confirmed client creation/proposal/countersignature.
 

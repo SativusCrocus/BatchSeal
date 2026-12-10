@@ -19,7 +19,7 @@ def license_status(root: Path, vendor_pubkey=None, at=None):
     """
     try:
         return LicenseStore(root, vendor_pubkey).status(at)
-    except (OSError, ValueError, TypeError, KeyError, AttributeError):
+    except (OSError, ValueError, TypeError, KeyError, AttributeError, RecursionError, OverflowError):
         return {"tier": "CORE", "features": sorted(TIERS["CORE"]),
                 "reason": "LICENSE_STATE_UNAVAILABLE_REVIEW_REQUIRED", "device_id": None,
                 "live_checkout": False}

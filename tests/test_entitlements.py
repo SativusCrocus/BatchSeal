@@ -66,7 +66,10 @@ class Entitlements(unittest.TestCase):
         with patch('batchseal.licensing.offline.atomic_json', side_effect=OSError('synthetic disk failure')):
             self.assertEqual(license_status(self.store.root, self.public, self.time)['tier'], 'CORE')
         self.assertEqual(self.store.path.read_bytes(), original)
-        for raw in ('{broken', '[]', '{}', json.dumps({'device_id': self.device, 'last_seen': []}),
+        extreme_date = json.loads(original)
+        extreme_date['last_seen'] = '0001-01-01T00:00:00+23:59'
+        for raw in ('{broken', '[]', '{}', '[' * 2000 + ']' * 2000, json.dumps(extreme_date),
+                    json.dumps({'device_id': self.device, 'last_seen': []}),
                     json.dumps({'device_id': self.device, 'last_seen': 'invalid'})):
             self.store.path.write_text(raw)
             result = license_status(self.store.root, self.public, self.time)
