@@ -174,16 +174,16 @@ def cmd_checkpoint(args) -> int:
 
 
 def cmd_license(args):
-    from batchseal.licensing.offline import LicenseStore
+    from batchseal.licensing.offline import LicenseStore, license_status
     from batchseal.storage import read_json
     vendor = read_bytes(Path(args.vendor_key), 1024).decode().strip() if args.vendor_key else None
-    store = LicenseStore(Path(args.state_dir), vendor)
+    root = Path(args.state_dir)
     if args.activate:
-        result = store.activate(read_json(Path(args.activate), 65536))
+        result = LicenseStore(root, vendor).activate(read_json(Path(args.activate), 65536))
     elif args.revocations:
-        result = store.revoke(read_json(Path(args.revocations), 65536))
+        result = LicenseStore(root, vendor).revoke(read_json(Path(args.revocations), 65536))
     else:
-        result = store.status()
+        result = license_status(root, vendor)
     print(json.dumps(result, indent=2))
     return 0
 

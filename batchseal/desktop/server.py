@@ -249,8 +249,8 @@ class BatchSealLocalHandler(BaseHTTPRequestHandler):
             req = self._read_json()
             entitlement = None
             if self.server.licensed and self.path != "/api/license":
-                from batchseal.licensing.offline import LicenseStore
-                entitlement = LicenseStore(self.server.workspace / "licensing", self.server.vendor_pubkey).status()
+                from batchseal.licensing.offline import license_status
+                entitlement = license_status(self.server.workspace / "licensing", self.server.vendor_pubkey)
                 if self.path in {"/api/init-keys", "/api/seed", "/api/propose", "/api/approve"} and "desktop" not in entitlement["features"]:
                     raise ValueError("SIGNED_PRO_ENTITLEMENT_REQUIRED")
             if self.path == "/api/practice":
@@ -262,9 +262,10 @@ class BatchSealLocalHandler(BaseHTTPRequestHandler):
                 result = PracticeService(self.server.workspace / "practice", self.server.session_token, allow_signed_evidence=entitlement is None or "signed_evidence" in entitlement["features"]).handle(req)
                 self._send_json(200, result)
             elif self.path == "/api/license":
-                from batchseal.licensing.offline import LicenseStore
-                store = LicenseStore(self.server.workspace / "licensing", self.server.vendor_pubkey)
-                result = store.activate(req["license"]) if req.get("action") == "activate" else store.status()
+                from batchseal.licensing.offline import LicenseStore, license_status
+                root = self.server.workspace / "licensing"
+                result = (LicenseStore(root, self.server.vendor_pubkey).activate(req["license"])
+                          if req.get("action") == "activate" else license_status(root, self.server.vendor_pubkey))
                 self._send_json(200, result)
             elif self.path == "/api/inspect":
                 raw = base64.b64decode(req["file_b64"], validate=True)

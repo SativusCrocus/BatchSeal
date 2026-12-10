@@ -53,13 +53,16 @@ jobs:
         env:
           SOURCE_DATE_EPOCH: '1796774400'
           PYTHONHASHSEED: '0'
-      - name: Install wheel in a fresh environment
+      - name: Install wheel and source archive in a fresh environment
         run: |
           python -m venv /tmp/batchseal-installed
           /tmp/batchseal-installed/bin/python -m pip install --require-hashes -r requirements/runtime.lock
           /tmp/batchseal-installed/bin/python -m pip install --no-deps dist/*.whl
           cd /tmp
           /tmp/batchseal-installed/bin/batchseal --version
+          /tmp/batchseal-installed/bin/python "$GITHUB_WORKSPACE/scripts/smoke_install.py"
+          /tmp/batchseal-installed/bin/python -m pip uninstall -y batchseal-core
+          /tmp/batchseal-installed/bin/python -m pip install --no-deps "$GITHUB_WORKSPACE"/dist/*.tar.gz
           /tmp/batchseal-installed/bin/python "$GITHUB_WORKSPACE/scripts/smoke_install.py"
       - name: Generate runtime SBOM and verify artifacts
         run: |

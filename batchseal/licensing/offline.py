@@ -11,6 +11,20 @@ TIERS = {"CORE": frozenset({"inspect", "verify"}),
          "PRACTICE": frozenset({"inspect", "verify", "desktop", "signed_evidence", "clients"})}
 
 
+def license_status(root: Path, vendor_pubkey=None, at=None):
+    """Keep safety checks available when local commercial state cannot be read or saved.
+
+    Activation and revocation still fail on corrupt/locked state. Never reset that state
+    here: doing so could discard serial, revocation or clock-rollback protections.
+    """
+    try:
+        return LicenseStore(root, vendor_pubkey).status(at)
+    except (OSError, ValueError, TypeError, KeyError, AttributeError):
+        return {"tier": "CORE", "features": sorted(TIERS["CORE"]),
+                "reason": "LICENSE_STATE_UNAVAILABLE_REVIEW_REQUIRED", "device_id": None,
+                "live_checkout": False}
+
+
 def timestamp(value):
     parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
     if parsed.tzinfo is None:
@@ -50,7 +64,21 @@ class LicenseStore:
 
     def _load(self):
         if self.path.exists():
-            return read_json(self.path, 65536)
+            state = read_json(self.path, 65536)
+            if (not isinstance(state, dict)
+                    or not isinstance(state.get("device_id"), str)
+                    or not re.fullmatch(r"[a-f0-9]{32}", state["device_id"])
+                    or any(type(state.get(key)) is not int or state[key] < 0
+                           for key in ("highest_serial", "revocation_sequence"))
+                    or not isinstance(state.get("revoked_ids"), list)
+                    or not all(isinstance(item, str) for item in state["revoked_ids"])
+                    or "license" not in state or (state["license"] is not None and not isinstance(state["license"], dict))
+                    or "last_seen" not in state
+                    or (state["last_seen"] is not None and not isinstance(state["last_seen"], str))):
+                raise ValueError("INVALID_LOCAL_LICENSE_STATE")
+            if state["last_seen"] is not None:
+                timestamp(state["last_seen"])
+            return state
         return {"device_id": secrets.token_hex(16), "highest_serial": 0, "revocation_sequence": 0,
                 "revoked_ids": [], "last_seen": None, "license": None}
 

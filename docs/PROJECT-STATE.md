@@ -1,57 +1,85 @@
 # Project state — 2026-12-10
 
 ## Current milestone
-Security and Practice milestones implemented; release validation and documentation in progress.
-Base: recovery branch `fix/production-hardening-20261209`, commit `5b68e8a`.
+The synthetic Practice release candidate is implemented on
+`fix/production-hardening-20261209`, draft PR #1. Continue this branch, not main.
+Original recovery base: `5b68e8a40f0242a14ea028e44f2dee30c18feced`.
+All 11 CI jobs passed at `5bb12934aae221a2e2a2a4e4a1bfc90382cc1ce5`:
+https://github.com/SativusCrocus/BatchSeal/actions/runs/48574820853
+The final commercial-state fallback and source-archive completeness fixes are locally
+verified; their remote CI and final artifact rebuild are the remaining engineering checks.
+No production release, merge or live billing is authorised.
 
-## Implemented in this continuation
-Default unpinned decisions block; explicit synthetic mode is carried in signed evidence.
-ISO 20022 exact pennies and supported currency exponent checks; bounded parser entry points.
-Reject records after fixed-format control trailers, malformed registry bodies/public keys,
-and stale beneficiary name aliases. Bounded regular-file reads, atomic evidence writes,
-complete evidence archive membership and rendered-summary verification. Hidden CLI prompts.
-Mac workspace alias fix. Recovery keys in new vaults now also encrypt the organisation HMAC key.
+## Completed implementation
+- Fail-closed unpinned trust; explicit signed synthetic labels; validated registry events,
+  current/historical signer binding, checkpoints, rotation and stale-writer protections.
+- Bounded parser inputs, exact ISO pennies/currency checks, fixed-format trailer ordering,
+  malformed registry rejection, stale name-alias removal and bounded lookalike processing.
+- Bounded regular-file reads, private atomic writes, complete evidence membership and
+  rendered-summary verification, hidden CLI passphrases and loopback request boundaries.
+- Client-bound Practice dashboard: create/select, enrolment proposal/countersignature,
+  checkpoint management, verification/history, incident review and signed evidence export.
+- Encrypted backup/restore, archive/unarchive, Recovery plus surviving-role rotation and
+  interrupted committed-rotation repair. Archive the original before restoring its identity
+  into another vault; duplicate active identities cannot be unarchived.
+- Responsive UI, clear decisions, readable proposals, first-run/empty states, sample files,
+  client-switch draft/secret clearing, stale-response handling and inactivity secret clearing.
+- Device-bound vendor-signed v2 entitlements: serial replay checks, renewal, expiry/grace,
+  bounded offline refresh, signed revocations and local clock-rollback detection. Pro and
+  Practice gates preserve every finding and existing evidence. Unavailable commercial state
+  grants only Core safety checks without resetting licence history.
+- Freemius documented request boundary and synthetic fixtures. No live transport, merchant
+  fulfilment or checkout is enabled; provider responses cannot grant unsigned entitlements.
+- Versioned wheel/sdist, hashed portable runtime lock, native Linux/Windows/macOS ARM/Intel
+  CI bundles, frozen UI smoke, licence notices, SBOM, artifact checksums and fresh-install checks.
+- Manual reviewed signing-candidate workflow and macOS signing/notarisation script prepared;
+  dry run only. No signing runner, credentials, notarised package or published release exists.
+- Onboarding, threat model, retention/deletion, incident response, backup/recovery, disclosure,
+  support, distribution and independent pilot/security-review guides.
 
 ## Validation
-Baseline on macOS ARM64 / Python 3.14: 13 tests, 12 passed, one pre-existing workspace
-alias failure. Expanded suite: 29 passing tests on macOS ARM64 / Python 3.14. Runtime dependency audit: no known vulnerabilities. Bandit: no findings. Gitleaks historical scan: no leaks. In-app browser confirmed client creation, blinded proposal and countersignature. Standalone Chromium launch is blocked by the local macOS sandbox; CI E2E is pending. Wheel, sdist and macOS ARM64 native bundle built; frozen --version smoke passed.
+- Local macOS ARM64 / Python 3.14: 34 tests passed, preserving original assertions. This
+  includes 1,000 deterministic malformed-parser samples and actual licensed HTTP verification
+  with corrupt commercial state. Bandit: zero findings; tracked-file credential scan passed.
+- Previous complete remote matrix: Ubuntu Python 3.10/3.11/3.12/3.14, Windows Python 3.12,
+  macOS ARM Python 3.12, Intel Mac tests, four native builds and packaged loopback UI smoke.
+- Chromium CI end-to-end: client setup, enrolment, reviewed pin, PASS/account-swap BLOCK,
+  incident review, signed pack verification, encrypted backup/restore, archive/unarchive,
+  client-switch clearing, responsive layout and no external payment-workflow requests.
+- Runtime pip-audit: no known vulnerabilities. Gitleaks historical scan: no detected leaks.
+  These automated checks are not an independent audit or guarantee of absence.
+- Local wheel/sdist/native builds succeeded; two wheels from the preceding candidate were
+  byte-identical. Final rebuilt artifacts will be checked again after the final code commit.
+- Local standalone Chromium is sandbox-blocked; real browser automation ran successfully
+  in CI. In-app browser separately confirmed client creation/proposal/countersignature.
 
-## Architecture decisions
-Keep two runtime dependencies and browser-on-loopback architecture. No Electron or hosted
-payment processing. Independent checkpoints are operator-reviewed trust inputs, not proof
-of bank-authorised payees. No claims of same-OS-user adversary resistance. Local file locks
-fail closed; stale locks require investigation, never automatic deletion.
-
-## Practice and licensing implementation
-Client-bound local dashboard, explicit checkpoint import, verification/history/incidents, signed evidence export, encrypted backup/restore, archive/unarchive and Recovery plus surviving-role rotation are implemented. Device-bound signed v2 offline entitlements implement serial replay checks, expiry, grace, bounded refresh, renewal and signed revocation import. Licensed mode gates client provisioning/enrolment while preserving safety operations. Default pilot remains explicitly synthetic.
-
-## Current release verification
-Remote CI at e63c8fd passed Chromium E2E, security scans, wheel install, Linux native build,
-Windows native build/tests and Linux Python 3.11/3.12/3.14. Python 3.10 failed because the
-lock selected pycparser 3.12 (requires Python 3.11); pin corrected to compatible 3.11 and the Python 3.10-only typing-extensions dependency explicitly locked.
-macOS jobs used retired macos-14 runners; moved to supported macos-15, with Intel native build added. Duplicate branch push/PR
-runs removed. Local expanded suite is now 32 passing tests, including interrupted rotation repair and duplicate-active-recovery prevention.
-
-Pending continuation edits add Pro certificate/desktop gates without suppressing findings,
-readable proposal review, licence status, client-switch draft clearing and modern package metadata.
-
-## Outstanding engineering
-Verify the corrected dependency lock on Python 3.10 and macOS CI. Expand browser coverage for
-client switching and backup/restore. Rebuild final artifacts, verify source/artifact checksums,
-update PR #1 description and record final CI. Manual signing/notarisation workflow and dry-run script are prepared, unconfigured and not executed. Frozen UI smoke now verifies actual packaged routes.
-No new application architecture or reimplementation is needed.
+## Architecture decisions and known limitations
+Preserve Python, the existing ten parser profiles, CLI, static inspector and loopback UI.
+Two direct runtime dependencies; no Electron, telemetry, cloud payment processing or AI APIs.
+This is a single local OS operator workspace, not secure multi-user tenancy. A workspace
+checkpoint cache is not an independent trust anchor; the operator must separately protect
+and authenticate current trust. Same-OS-user compromise, filesystem substitution races,
+root compromise and malicious browser extensions remain outside the enforced boundary.
+Locks fail closed and require investigation after a crash. Legacy Recovery keys lack the
+organisation HMAC material and require a separately secured Maker-key backup.
+Build-tool transitives are not fully hash-locked; native binaries are not claimed reproducible
+across hosts. No confirmed critical defect found in this continuation remains unaddressed;
+that statement is limited to this review and does not establish production security.
 
 ## External production blockers
-Independent cryptographic/security review; authoritative bank layout and complete UK modulus
-exception validation; physical Windows 11/macOS Intel/target OS acceptance; Developer ID,
-notarisation and Authenticode credentials; merchant configuration and genuine sandbox purchase,
-refund/renewal tests; commercial terms and private support ownership. Legacy Recovery keystores
-lack HMAC material and need a separately secured Maker-key backup. Same-OS-user compromise and
-filesystem races remain explicitly outside the enforced boundary, requiring independent review.
+1. Independent cryptographic/security review and browser/API penetration testing, including
+   OS/filesystem races, key custody, recovery and independently protected trust lifecycle.
+2. Authoritative bank layouts and complete UK modulus exception validation. All current
+   adapter fixtures are synthetic, not bank certification.
+3. Physical Windows 11, target macOS/M4/Intel and Linux acceptance; cross-machine recovery.
+4. Legitimate Developer ID/notarisation and Authenticode credentials, controlled signing
+   runners, required environment reviewers and separate release approval.
+5. Merchant product and vendor-key custody configuration; genuine sandbox purchase, renewal,
+   refund/revocation/device-replacement tests and fulfilment. Live checkout stays disabled.
+6. Commercial/privacy/retention review, named private support and incident ownership.
 
 ## Exact next actions
-Commit the compatible lock and runner fixes with the verified pending entitlement/UI changes.
-Inspect new CI, repair any failures, complete browser journeys and final release artifact checks.
-Keep PR #1 draft; do not merge, enable checkout or publish a production release.
-
-Recovery now requires archiving an active original before restoring the same identities into another vault. Client-switch drafts reset. Expanded Chromium journeys passed on the earlier corrected commit; the final added recovery rule awaits CI.
+Verify the final commercial-state/source-archive commit in CI, rebuild and checksum deliverables,
+then record the final validated commit/run and update draft PR #1. Do not repeat completed
+Practice/security implementation. Production work resumes only when the specific external
+inputs above are available; do not merge or publish without explicit approval.

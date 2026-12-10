@@ -3,7 +3,7 @@ from pathlib import Path
 import tempfile
 import unittest
 from batchseal.crypto.primitives import generate_keypair, sign_payload
-from batchseal.licensing.offline import LicenseStore, issue_license
+from batchseal.licensing.offline import LicenseStore, issue_license, license_status
 from batchseal.licensing.provider import activation_request, classify_activation_response, LIVE_CHECKOUT_ENABLED
 
 
@@ -53,6 +53,76 @@ class Entitlements(unittest.TestCase):
         self.assertFalse(LIVE_CHECKOUT_ENABLED)
         self.assertEqual(classify_activation_response({"error": {"code": "license_expired"}}), "REJECTED")
         self.assertEqual(classify_activation_response({"install": {"id": 1}, "license": {"id": 1}}), "FULFILMENT_REVIEW_REQUIRED")
+
+    def test_unavailable_state_preserves_safety_without_resetting_license_history(self):
+        import json
+        from batchseal.storage import exclusive_lock
+        from unittest.mock import patch
+        self.store.activate(self.token(), self.time)
+        original = self.store.path.read_bytes()
+        with exclusive_lock(self.store.path):
+            self.assertEqual(license_status(self.store.root, self.public, self.time)['features'], ['inspect', 'verify'])
+        self.assertEqual(self.store.path.read_bytes(), original)
+        with patch('batchseal.licensing.offline.atomic_json', side_effect=OSError('synthetic disk failure')):
+            self.assertEqual(license_status(self.store.root, self.public, self.time)['tier'], 'CORE')
+        self.assertEqual(self.store.path.read_bytes(), original)
+        for raw in ('{broken', '[]', '{}', json.dumps({'device_id': self.device, 'last_seen': []}),
+                    json.dumps({'device_id': self.device, 'last_seen': 'invalid'})):
+            self.store.path.write_text(raw)
+            result = license_status(self.store.root, self.public, self.time)
+            self.assertEqual(result['tier'], 'CORE')
+            self.assertEqual(result['features'], ['inspect', 'verify'])
+            self.assertEqual(self.store.path.read_text(), raw)
+        self.store.path.write_bytes(original)
+        blocked = self.store.root / 'not-a-directory'
+        blocked.write_text('synthetic')
+        self.assertEqual(license_status(blocked, self.public, self.time)['tier'], 'CORE')
+        self.assertEqual(self.store.status(self.time)['tier'], 'PRACTICE')
+
+    def test_licensed_http_verification_survives_corrupt_commercial_state(self):
+        import base64
+        import json
+        import threading
+        from http.client import HTTPConnection
+        from batchseal.desktop.server import create_local_server
+        from batchseal.desktop.practice import PracticeService
+        from test_security_boundaries import RAW, RAIL
+        from test_practice_workflows import PASSWORDS
+        root = Path(self.temp.name) / 'workspace'
+        root.mkdir()
+        srv, port = create_local_server(0, root, self.public, licensed=True)
+        worker = threading.Thread(target=srv.serve_forever, daemon=True)
+        worker.start()
+        try:
+            service = PracticeService(root / 'practice', srv.session_token)
+            service.handle({'action': 'create', 'client_slug': 'alpha', 'client_name': 'Synthetic', **PASSWORDS})
+            state = service.handle({'action': 'select', 'client_slug': 'alpha'})
+            (root / 'licensing').mkdir()
+            damaged = root / 'licensing' / 'activation.json'
+            damaged.write_text('{broken')
+            request = {'action': 'verify', 'client_slug': 'alpha', 'context': state['context'],
+                'expected_head': state['head'], 'file_b64': base64.b64encode(RAW).decode(), 'rail': RAIL,
+                'maker_passphrase': PASSWORDS['maker_passphrase'], 'approver_passphrase': PASSWORDS['approver_passphrase']}
+            conn = HTTPConnection('127.0.0.1', port, timeout=10)
+            try:
+                conn.request('POST', '/api/practice', json.dumps(request),
+                    {'Content-Type': 'application/json', 'X-BatchSeal-Token': srv.session_token})
+                response = conn.getresponse()
+                result = json.loads(response.read())
+                self.assertEqual(response.status, 200, result)
+                self.assertEqual(result['record']['report']['decision'], 'BLOCK_FAIL_CLOSED')
+                self.assertTrue(result['record']['report']['findings'])
+                self.assertNotIn('certificate', result['record'])
+                self.assertEqual(damaged.read_text(), '{broken')
+                conn.request('POST', '/api/practice', json.dumps({'action': 'create'}),
+                    {'Content-Type': 'application/json', 'X-BatchSeal-Token': srv.session_token})
+                response = conn.getresponse()
+                self.assertEqual(response.status, 400)
+                self.assertIn('SIGNED_PRACTICE_ENTITLEMENT_REQUIRED', response.read().decode())
+            finally:
+                conn.close()
+        finally:
+            srv.shutdown();srv.server_close();worker.join(timeout=5)
 
     def test_expired_entitlement_never_changes_security_findings(self):
         import base64

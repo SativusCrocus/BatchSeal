@@ -54,3 +54,12 @@ Unit tests use visibly synthetic IDs and fixtures for success-shape, expiry/erro
 wrong-device, grace, renewal, revocation and clock rollback. They are contract tests, not a Freemius
 sandbox purchase. Live checkout remains false in both provider code and the hosted interest page.
 Do not enable it until real sandbox purchase/refund/renewal testing and explicit commercial approval.
+## Unavailable local commercial state
+
+Unreadable, malformed, locked or unwritable licence state grants only Core inspection and
+verification. Desktop verification still returns its full security findings; paid provisioning
+and new signed evidence remain unavailable. Status reports
+`LICENSE_STATE_UNAVAILABLE_REVIEW_REQUIRED`. Existing licence state is not reset or discarded:
+investigate filesystem/lock health and restore an authentic state backup before reactivation.
+Never delete the state or a live writer's lock to bypass serial or revocation controls.
+

@@ -8,14 +8,15 @@ Use a standard Python wheel plus PyInstaller one-directory bundles. The existing
 interface and two runtime dependencies remain; no Electron or embedded web server framework
 is introduced. One-directory bundles avoid executable self-extraction at every launch and
 permit inspection of bundled libraries. Build each native bundle on its target OS and CPU.
-The wheel is the portable alternative, including macOS Intel where a native runner is unavailable.
+The wheel is the portable alternative; CI also builds an Intel macOS native bundle.
 [PyInstaller usage](https://pyinstaller.org/en/stable/usage.html) documents these build modes.
 
 The macOS ARM64 bundle supports Apple Silicon, including M4, subject to the OS minimum of
 its Python/runtime build. The local artifact was built on the host Mac; check its included
 build metadata and test on each supported OS version before distribution. Windows 11 and Linux
-bundles are built and smoke-tested by CI, not cross-compiled on macOS. Intel Macs should use
-a native Intel Python and the wheel, or run `scripts/build_native.py` on an Intel Mac.
+bundles are built and smoke-tested by CI, not cross-compiled on macOS. Intel Macs can use
+the Intel CI bundle or a native Intel Python and the wheel. CI Windows runners use Windows
+Server; physical Windows 11 acceptance remains a separate release requirement.
 
 ## macOS M4 — source installation
 
@@ -56,6 +57,8 @@ native zip. Install `requirements/tools.txt` for build tools. Runtime dependenci
 with hashes; engineering tools are version-pinned, with transitive build-tool locking still a
 reproducibility limitation. CI pins third-party actions by commit, records checksums, produces
 a runtime CycloneDX SBOM, installs the wheel into a clean environment and checks UI resources.
+The source archive includes runtime locks, engineering scripts and operating guides; CI also
+installs that archive and checks its UI resources after uninstalling the wheel.
 `SOURCE_DATE_EPOCH` and `PYTHONHASHSEED` reduce variation; native binaries are not claimed
 bit-for-bit reproducible across hosts. Generated checksums are verified before upload.
 
