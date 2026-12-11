@@ -1,0 +1,84 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1120" viewBox="0 0 1600 1120" role="img" aria-labelledby="title desc">
+<title id="title">BatchSeal local verification architecture</title>
+<desc id="desc">Independent checkpoints and dual-signed payee history authenticate local trust. Client-bound payment bytes are parsed, fingerprinted and checked by ten deterministic rules. Outputs are PASS, HOLD_FOR_APPROVAL or BLOCK_FAIL_CLOSED, with optional signed evidence. The public browser inspector has no vault access. Offline entitlements never change findings.</desc>
+<rect x="0" y="0" width="1600" height="1120" rx="14" fill="#111315" stroke="#111315" stroke-width="2"/>
+<text x="56" y="65" fill="#f5f5f1" font-family="Arial, DejaVu Sans, sans-serif" font-size="40" font-weight="700">BatchSeal / local verification architecture</text>
+<text x="56" y="108" fill="#d5fc78" font-family="Arial, DejaVu Sans, sans-serif" font-size="25" font-weight="400">Local data flow, independent trust and explicit product boundaries.</text>
+<rect x="56" y="130" width="228" height="4" rx="0" fill="#454d51" stroke="#111315" stroke-width="0"/>
+<rect x="304" y="130" width="228" height="4" rx="0" fill="#454d51" stroke="#111315" stroke-width="0"/>
+<rect x="552" y="130" width="228" height="4" rx="0" fill="#454d51" stroke="#111315" stroke-width="0"/>
+<rect x="800" y="130" width="228" height="4" rx="0" fill="#454d51" stroke="#111315" stroke-width="0"/>
+<rect x="1048" y="130" width="228" height="4" rx="0" fill="#454d51" stroke="#111315" stroke-width="0"/>
+<rect x="1296" y="130" width="228" height="4" rx="0" fill="#454d51" stroke="#111315" stroke-width="0"/>
+<rect x="56" y="168" width="440" height="116" rx="14" fill="#1b1f21" stroke="#454d51" stroke-width="2"/>
+<text x="78" y="200" fill="#d5fc78" font-family="Arial, DejaVu Sans, sans-serif" font-size="21" font-weight="700">INDEPENDENT CHECKPOINT</text>
+<text x="78" y="236" fill="#a7adb1" font-family="Arial, DejaVu Sans, sans-serif" font-size="22" font-weight="400">Original identities + current head</text>
+<text x="78" y="264" fill="#a7adb1" font-family="Arial, DejaVu Sans, sans-serif" font-size="22" font-weight="400">Operator reviews and protects this copy</text>
+<rect x="528" y="168" width="440" height="116" rx="14" fill="#1b1f21" stroke="#454d51" stroke-width="2"/>
+<text x="550" y="200" fill="#d5fc78" font-family="Arial, DejaVu Sans, sans-serif" font-size="21" font-weight="700">MAKER + APPROVER</text>
+<text x="550" y="236" fill="#a7adb1" font-family="Arial, DejaVu Sans, sans-serif" font-size="22" font-weight="400">Distinct Ed25519 signing identities</text>
+<text x="550" y="264" fill="#a7adb1" font-family="Arial, DejaVu Sans, sans-serif" font-size="22" font-weight="400">Review and countersign payee changes</text>
+<rect x="1000" y="168" width="544" height="116" rx="14" fill="#1b1f21" stroke="#454d51" stroke-width="2"/>
+<text x="1022" y="200" fill="#d5fc78" font-family="Arial, DejaVu Sans, sans-serif" font-size="21" font-weight="700">RECOVERY + SURVIVING ROLE</text>
+<text x="1022" y="236" fill="#a7adb1" font-family="Arial, DejaVu Sans, sans-serif" font-size="22" font-weight="400">Rotate keys or restore encrypted backups</text>
+<text x="1022" y="264" fill="#a7adb1" font-family="Arial, DejaVu Sans, sans-serif" font-size="22" font-weight="400">Review current trust after recovery</text>
+<rect x="40" y="322" width="1520" height="578" rx="14" fill="#15191b" stroke="#66714b" stroke-width="2"/>
+<text x="64" y="356" fill="#d5fc78" font-family="Arial, DejaVu Sans, sans-serif" font-size="21" font-weight="700">PRIVATE CLIENT WORKSPACE</text>
+<text x="1040" y="356" fill="#a7adb1" font-family="Arial, DejaVu Sans, sans-serif" font-size="21" font-weight="400">Separate keys and HMAC per client</text>
+<polyline points="276,284 276,305 585,305 585,388" fill="none" stroke="#454d51" stroke-width="3" stroke-linejoin="round"/>
+<polygon points="585,388 579.2286746094483,376.3513175321682 590.7713253905517,376.3513175321682" fill="#454d51"/>
+<polyline points="748,284 748,388" fill="none" stroke="#454d51" stroke-width="3" stroke-linejoin="round"/>
+<polygon points="748,388 742.2286746094483,376.3513175321682 753.7713253905517,376.3513175321682" fill="#454d51"/>
+<rect x="80" y="388" width="300" height="100" rx="14" fill="#1b1f21" stroke="#454d51" stroke-width="2"/>
+<text x="102" y="422" fill="#f5f5f1" font-family="Arial, DejaVu Sans, sans-serif" font-size="26" font-weight="700">Client-bound context</text>
+<text x="102" y="454" fill="#a7adb1" font-family="Arial, DejaVu Sans, sans-serif" font-size="22" font-weight="400">Session + expected head</text>
+<text x="102" y="477" fill="#a7adb1" font-family="Arial, DejaVu Sans, sans-serif" font-size="17" font-weight="400">Shared OS workspace; not tenancy</text>
+<rect x="450" y="388" width="630" height="100" rx="14" fill="#1b1f21" stroke="#454d51" stroke-width="2"/>
+<text x="474" y="423" fill="#f5f5f1" font-family="Arial, DejaVu Sans, sans-serif" font-size="27" font-weight="700">Signed payee registry + trust checks</text>
+<text x="474" y="457" fill="#a7adb1" font-family="Arial, DejaVu Sans, sans-serif" font-size="23" font-weight="400">Signature chain / active keys / exact checkpoint</text>
+<text x="1120" y="427" fill="#fc8d9a" font-family="Arial, DejaVu Sans, sans-serif" font-size="23" font-weight="700">Missing or stale trust?</text>
+<text x="1120" y="461" fill="#a7adb1" font-family="Arial, DejaVu Sans, sans-serif" font-size="22" font-weight="400">Fail closed before comparison.</text>
+<rect x="80" y="548" width="240" height="144" rx="14" fill="#1b1f21" stroke="#454d51" stroke-width="3"/>
+<text x="100" y="587" fill="#f5f5f1" font-family="Arial, DejaVu Sans, sans-serif" font-size="25" font-weight="700">Original file</text>
+<text x="100" y="627" fill="#a7adb1" font-family="Arial, DejaVu Sans, sans-serif" font-size="21" font-weight="400">Original payment bytes</text>
+<text x="100" y="658" fill="#a7adb1" font-family="Arial, DejaVu Sans, sans-serif" font-size="21" font-weight="400">SHA-256 binding</text>
+<rect x="390" y="548" width="280" height="144" rx="14" fill="#1b1f21" stroke="#454d51" stroke-width="3"/>
+<text x="410" y="587" fill="#f5f5f1" font-family="Arial, DejaVu Sans, sans-serif" font-size="27" font-weight="700">Parse + fingerprint</text>
+<text x="410" y="627" fill="#a7adb1" font-family="Arial, DejaVu Sans, sans-serif" font-size="21" font-weight="400">10 parser profiles</text>
+<text x="410" y="658" fill="#a7adb1" font-family="Arial, DejaVu Sans, sans-serif" font-size="21" font-weight="400">HMAC-SHA256 accounts</text>
+<rect x="760" y="548" width="320" height="144" rx="14" fill="#1b1f21" stroke="#454d51" stroke-width="3"/>
+<text x="780" y="587" fill="#f5f5f1" font-family="Arial, DejaVu Sans, sans-serif" font-size="27" font-weight="700">Deterministic engine</text>
+<text x="780" y="627" fill="#a7adb1" font-family="Arial, DejaVu Sans, sans-serif" font-size="21" font-weight="400">10 rules / R01–R10</text>
+<text x="780" y="658" fill="#a7adb1" font-family="Arial, DejaVu Sans, sans-serif" font-size="21" font-weight="400">Approved vs supplied state</text>
+<polyline points="320,620 390,620" fill="none" stroke="#454d51" stroke-width="3" stroke-linejoin="round"/>
+<polygon points="390,620 378.3513175321682,625.7713253905517 378.3513175321682,614.2286746094483" fill="#454d51"/>
+<polyline points="670,620 760,620" fill="none" stroke="#454d51" stroke-width="3" stroke-linejoin="round"/>
+<polygon points="760,620 748.3513175321682,625.7713253905517 748.3513175321682,614.2286746094483" fill="#454d51"/>
+<polyline points="915,488 915,548" fill="none" stroke="#454d51" stroke-width="3" stroke-linejoin="round"/>
+<polygon points="915,548 909.2286746094483,536.3513175321682 920.7713253905517,536.3513175321682" fill="#454d51"/>
+<polyline points="1080,620 1150,620" fill="none" stroke="#454d51" stroke-width="3" stroke-linejoin="round"/>
+<polygon points="1150,620 1138.3513175321682,625.7713253905517 1138.3513175321682,614.2286746094483" fill="#454d51"/>
+<polyline points="1305,727 1305,790 1080,790" fill="none" stroke="#454d51" stroke-width="3" stroke-linejoin="round"/>
+<polygon points="1080,790 1091.6486824678318,784.2286746094483 1091.6486824678318,795.7713253905517" fill="#454d51"/>
+<rect x="1150" y="522" width="350" height="205" rx="14" fill="#1b1f21" stroke="#454d51" stroke-width="2"/>
+<text x="1172" y="554" fill="#a7adb1" font-family="Arial, DejaVu Sans, sans-serif" font-size="20" font-weight="700">ONE DECISION + FINDINGS</text>
+<text x="1180" y="596" fill="#a4e1b0" font-family="Arial, DejaVu Sans, sans-serif" font-size="24" font-weight="700">PASS</text>
+<text x="1180" y="643" fill="#f5c36b" font-family="Arial, DejaVu Sans, sans-serif" font-size="24" font-weight="700">HOLD_FOR_APPROVAL</text>
+<text x="1180" y="690" fill="#fc8d9a" font-family="Arial, DejaVu Sans, sans-serif" font-size="24" font-weight="700">BLOCK_FAIL_CLOSED</text>
+<text x="80" y="765" fill="#f5f5f1" font-family="Arial, DejaVu Sans, sans-serif" font-size="23" font-weight="700">No bank connection.</text>
+<text x="80" y="799" fill="#a7adb1" font-family="Arial, DejaVu Sans, sans-serif" font-size="21" font-weight="400">The operator enforces</text>
+<text x="80" y="829" fill="#a7adb1" font-family="Arial, DejaVu Sans, sans-serif" font-size="21" font-weight="400">the verification result.</text>
+<rect x="390" y="748" width="690" height="116" rx="14" fill="#1b1f21" stroke="#454d51" stroke-width="2"/>
+<text x="414" y="785" fill="#f5f5f1" font-family="Arial, DejaVu Sans, sans-serif" font-size="28" font-weight="700">Optional Approver-signed evidence</text>
+<text x="414" y="821" fill="#a7adb1" font-family="Arial, DejaVu Sans, sans-serif" font-size="23" font-weight="400">File SHA-256 + registry head + decision + trust mode</text>
+<text x="1120" y="850" fill="#a7adb1" font-family="Arial, DejaVu Sans, sans-serif" font-size="20" font-weight="400">Evidence is not payment authorisation.</text>
+<rect x="56" y="940" width="728" height="122" rx="14" fill="#1b1f21" stroke="#454d51" stroke-width="2"/>
+<text x="78" y="975" fill="#d5fc78" font-family="Arial, DejaVu Sans, sans-serif" font-size="23" font-weight="700">PUBLIC INSPECTOR / VERCEL</text>
+<text x="78" y="1011" fill="#a7adb1" font-family="Arial, DejaVu Sans, sans-serif" font-size="23" font-weight="400">Stateless syntax checks in the visitor’s browser.</text>
+<text x="78" y="1040" fill="#a7adb1" font-family="Arial, DejaVu Sans, sans-serif" font-size="23" font-weight="400">No trusted payee registry or client-vault access.</text>
+<rect x="816" y="940" width="728" height="122" rx="14" fill="#1b1f21" stroke="#454d51" stroke-width="2"/>
+<text x="838" y="975" fill="#d5fc78" font-family="Arial, DejaVu Sans, sans-serif" font-size="23" font-weight="700">SIGNED OFFLINE ENTITLEMENTS</text>
+<text x="838" y="1011" fill="#a7adb1" font-family="Arial, DejaVu Sans, sans-serif" font-size="23" font-weight="400">Controls commercial feature access only.</text>
+<text x="838" y="1040" fill="#a7adb1" font-family="Arial, DejaVu Sans, sans-serif" font-size="23" font-weight="400">Never changes findings or PASS / HOLD / BLOCK.</text>
+<text x="56" y="1099" fill="#a7adb1" font-family="Arial, DejaVu Sans, sans-serif" font-size="22" font-weight="400">Synthetic account-swap trace • no remote payment-file upload • no custody of funds • independent review still required</text>
+</svg>

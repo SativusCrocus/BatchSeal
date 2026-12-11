@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#111315">
+<title>How BatchSeal works — Local verification architecture</title>
+<meta name="description" content="Follow a synthetic payment batch through local trust checks, account fingerprints, deterministic rules and signed evidence.">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="masthead"><div class="wrap nav">
+<a class="brand" href="./">BatchSeal</a><span class="nav-version">/ v0.5.0rc1</span>
+<nav class="nav-links" aria-label="Main navigation"><a href="./#inspector">Inspector</a><a href="architecture.html" aria-current="page">Architecture</a><a href="./#demo-video">Demo</a><a href="https://github.com/SativusCrocus/BatchSeal" rel="noopener noreferrer">GitHub</a><a class="nav-cta" href="pro.html">Founding Pro</a></nav>
+</div></header>
+<main id="main" class="wrap">
+<section class="section architecture-intro"><span class="eyebrow">LOCAL VERIFICATION / ARCHITECTURE</span>
+<h1>From payment bytes<br>to a verifiable decision.</h1>
+<p>Follow a synthetic account substitution through the local engine. Moving markers represent data on the operator’s machine, not uploads or bank transfers.</p>
+</section>
+<section class="section" aria-labelledby="flow-title">
+<div class="section-head"><h2 id="flow-title">The complete flow.</h2><a href="assets/architecture.svg">Open the static SVG ↗</a></div>
+<div class="architecture-viewer">
+<input id="staticView" type="checkbox"><label for="staticView">Show the still diagram (pause motion)</label>
+<div class="architecture-motion"><picture><source media="(prefers-reduced-motion: reduce)" srcset="assets/architecture.svg"><img class="diagram" src="assets/architecture.gif" width="1600" height="1120" alt="Six-stage local flow: bind a client, authenticate signed payee history and an independent checkpoint, parse and fingerprint accounts, compare ten rules, block the substituted account, and optionally sign the evidence."></picture></div>
+<img class="diagram architecture-still" src="assets/architecture.svg" width="1600" height="1120" alt="Static architecture: the private client workspace combines signed registry history, an independent checkpoint and local payment bytes to return PASS, HOLD_FOR_APPROVAL or BLOCK_FAIL_CLOSED. Optional evidence binds the file hash, registry head and decision. The public inspector and offline entitlements remain separate boundaries.">
+</div>
+<p class="small architecture-caption">Synthetic illustration. Maker and Approver are distinct signing identities, not proof of two independent human operators. The public inspector has no access to private client vaults.</p>
+</section>
+<section class="section" aria-label="Architecture explained"><div class="card-grid">
+<article class="card"><span class="step">01 / BIND THE CLIENT</span><h3>Keep each operation in its vault.</h3><p>The server checks client context, key identity and the expected registry head. Client keys and HMAC material are separate. This is a shared local OS workspace, not secure multi-user tenancy.</p></article>
+<article class="card"><span class="step">02 / AUTHENTICATE TRUST</span><h3>Check history before comparison.</h3><p>Verify registry signatures and the current head against a separately protected checkpoint. Missing, stale or inconsistent trust blocks the default verification path.</p></article>
+<article class="card"><span class="step">03 / PARSE AND FINGERPRINT</span><h3>Bind the account and exact file.</h3><p>A selected rail parser reads bounded local bytes. HMAC-SHA256 fingerprints account identities; SHA-256 identifies the original file. The Python core supports ten parser profiles.</p></article>
+<article class="card"><span class="step">04 / EVALUATE RULES</span><h3>Detect the substituted account.</h3><p>Ten deterministic rules compare payment entries with approved state. In this example, a changed account triggers R01_ACCOUNT_CHANGED and BLOCK_FAIL_CLOSED.</p></article>
+<article class="card"><span class="step">05 / ENFORCE THE RESULT</span><h3>Preserve findings and decisions.</h3><p>Results are PASS, HOLD_FOR_APPROVAL or BLOCK_FAIL_CLOSED. The operator enforces the decision through the existing release process. BatchSeal does not initiate transfers.</p></article>
+<article class="card"><span class="step">06 / RETAIN EVIDENCE</span><h3>Sign what was checked.</h3><p>Optional Approver-signed evidence binds the file hash, registry head, decision and trust mode. A blocked result can be recorded too; signing a report does not turn it into a pass.</p></article>
+</div></section>
+<section class="section"><div class="section-head"><h2>Separate boundaries, clear limits.</h2></div><div class="card-grid">
+<article class="card"><h3>Public inspector</h3><p>This static site runs selected syntax/checksum checks in your browser. It has no trusted payee registry and is not a hosted Practice engine. Payment files are not uploaded.</p></article>
+<article class="card"><h3>Offline commercial access</h3><p>Signed entitlements control commercial features. They never change safety findings or payment decisions. Live checkout and merchant fulfilment remain disabled.</p></article>
+</div><div class="actions"><a class="btn" href="./#inspector">Try a synthetic file</a><a class="btn btn-ghost" href="https://github.com/SativusCrocus/BatchSeal/blob/main/docs/architecture.md">Read the source walkthrough</a></div></section>
+<div class="legal"><strong>Evaluation boundary.</strong> Use synthetic files only. Independent security review, bank-format validation and operational acceptance remain required before production use. No bank certification, regulatory approval or payment authorisation is claimed.</div>
+</main><footer><div class="wrap footer-row"><span>BatchSeal · Payment integrity, before release.</span><a href="https://github.com/SativusCrocus/BatchSeal/blob/main/docs/security-model.md">Security model</a></div></footer>
+</body></html>

@@ -1,8 +1,9 @@
 # Project state — 2026-12-10
 
 ## Current milestone
-The synthetic Practice release candidate is implemented on
-`fix/production-hardening-20261209`, draft PR #1. Continue this branch, not main.
+The synthetic Practice release candidate and deployment preparation were merged through
+PR #1 into main with explicit user approval. Merge commit:
+`757e34eda29388e2c9110804b98c9a6fd40a4c1a`. Continue from current main.
 Original recovery base: `5b68e8a40f0242a14ea028e44f2dee30c18feced`.
 All 11 CI jobs passed on final code candidate
 `7a50460107514a556b615be0406ac32c1e39d6d4`:
@@ -13,8 +14,8 @@ PR #1 for current-head CI status. Artifacts identify the tested code commit in b
 The user subsequently authorised committing/pushing all updates, merging PR #1 and deploying
 the public inspector to the existing Vercel project. Live billing and real payment processing
 remain disabled. Deployment covers only `web_inspector/`; client vaults and the local engine
-must never be uploaded. The documentation-head ARM CI job was cancelled before starting
-twice because GitHub could not allocate a hosted runner; the final code matrix above passed.
+must never be uploaded. The earlier documentation-head ARM allocation failures were superseded: all 11 PR checks
+passed on `c6e5ece83a3d64fb26273fbc2e67114bf6587fe8` before the approved merge.
 
 ## Completed implementation
 - Fail-closed unpinned trust; explicit signed synthetic labels; validated registry events,
@@ -100,3 +101,14 @@ sandbox/fulfilment verification, commercial/privacy review and private support o
 Record the evidence in the pilot checklist. Fix findings on this branch with regression tests.
 Do not merge, publish, enable billing or use real payment data without explicit approval.
 Do not repeat completed Practice/security implementation merely because a new session starts.
+
+## README and architecture continuation
+The README now documents the implemented 0.5.0rc1 workflows, installation, CI and limitations.
+Original code-generated SVG/GIF architecture assets trace a synthetic account swap through
+client binding, independent trust, parsing/fingerprinting, rules, BLOCK and optional evidence.
+The public architecture page includes a still-image control and reduced-motion fallback.
+Pillow is optional documentation tooling only; application dependencies are unchanged.
+
+Vercel deployment is authorised but not yet completed: the saved CLI token was invalid.
+A standard Vercel device sign-in was opened; authentication is the remaining external step.
+Do not claim the new website is deployed until the CLI confirms and HTTPS/browser checks pass.

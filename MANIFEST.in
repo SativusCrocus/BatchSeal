@@ -3,3 +3,6 @@ recursive-include requirements *.in *.lock *.txt
 recursive-include docs *.md
 recursive-include scripts *.py
 recursive-include .github/workflows *.yml
+recursive-include assets *.svg
+recursive-include web_inspector *.html *.css *.svg *.gif *.json *.jpg *.mp4
+prune web_inspector/.vercel

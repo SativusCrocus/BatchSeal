@@ -1,112 +1,117 @@
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="./assets/cover-dark.svg">
-  <img src="./assets/cover-light.svg" alt="BatchSeal v0.4.0 — Verify before money moves. Cryptographic payment file verification, signed payee state, verifiable audit evidence." width="100%">
+  <img src="./assets/cover-light.svg" alt="BatchSeal — Verify before money moves. Local payment integrity, signed payee history and verifiable evidence." width="100%">
 </picture>
 
 <div align="center">
 
-**A local-first verification gate for outbound payment batches.**
+**Local verification of payment batches against approved, signed payee history.**
 
-[Quick start](#quick-start) &nbsp;·&nbsp; [v0.4.0 release](#new-in-v040) &nbsp;·&nbsp; [Protocol](./docs/protocol.md) &nbsp;·&nbsp; [CLI guide](./docs/usage.md) &nbsp;·&nbsp; [Security](#security-boundary)
+[Quick start](#quick-start) · [Animated architecture](#how-the-architecture-works) · [Practice](#practice-workflows) · [Security](#security-boundary) · [Documentation](#documentation)
 
-`v0.4.0` &nbsp; `Python 3.10+` &nbsp; [Apache 2.0](./LICENSE) &nbsp; `Security prototype`
+`0.5.0rc1` · `Python 3.10+` · [Apache-2.0](./LICENSE) · **Synthetic evaluation candidate**
+
+[![Verification and builds](https://github.com/SativusCrocus/BatchSeal/actions/workflows/ci.yml/badge.svg)](https://github.com/SativusCrocus/BatchSeal/actions/workflows/ci.yml)
 
 </div>
 
-## 0.5.0rc1 engineering candidate
+A structurally valid payment file can still contain a substituted account. BatchSeal checks the exact file against a cryptographically signed beneficiary registry and an independently protected trust checkpoint. It returns findings and a deterministic decision before the operator releases the file through their existing banking workflow.
 
-The recovery branch adds a local Practice dashboard, client-bound approval and verification,
-independent checkpoint import, incident history, encrypted backup/recovery, key rotation and
-signed offline licence lifecycle. Unpinned decisions now block by default; explicit synthetic
-mode is labelled in signed evidence. No live checkout or production release is enabled.
+**No bank credentials. No custody of funds. No remote payment-file upload.** The Python engine, client vaults and signing keys stay on the operator's machine. The public browser inspector is a separate, stateless tool.
 
-[Install on macOS M4 / Windows / Linux](docs/distribution.md) ·
-[Practice pilot walkthrough](docs/practice-onboarding.md) ·
-[Current implementation and blockers](docs/PROJECT-STATE.md) ·
-[Threat model](docs/security-model.md) · [Support](docs/support.md)
+> [!IMPORTANT]
+> Evaluate with synthetic files only. BatchSeal is not independently audited, bank-certified or payment authorisation. Native candidate bundles are unsigned. Live checkout remains disabled. See the [release blockers](./docs/PROJECT-STATE.md#external-production-blockers).
 
+## What is implemented
 
----
+| Area | Available in 0.5.0rc1 |
+| :--- | :--- |
+| **Local verification** | Ten parser profiles; keyed account fingerprints; ten deterministic rules; fail-closed registry and checkpoint verification. |
+| **Practice dashboard** | Client creation and switching, separate keys, payee proposals and countersignatures, reviewed checkpoints, verification history and incident notes. |
+| **Evidence and recovery** | Optional signed certificates and evidence packs, encrypted backup/restore, archiving, role rotation and interrupted-rotation repair. |
+| **Offline entitlements** | Vendor-signed, device-bound Pro/Practice licences, renewal, expiry/grace, bounded offline refresh, revocation import and serial replay checks. |
+| **Distribution** | Wheel and source packages; native CI builds for macOS ARM64/Intel, Windows x64 and Linux x64; runtime lock, SBOM and checksums. |
 
-## The payment integrity gap
+The [Practice walkthrough](./docs/practice-onboarding.md) covers the working UI. The [project state](./docs/PROJECT-STATE.md) records the tested commits, implementation decisions and remaining external gates.
 
-A payment file can pass format checks while still directing money to a substituted account. **BatchSeal compares the file being released against signed, previously approved payee state**, not just the structure of the file.
+## How the architecture works
+
+The animation traces a **synthetic account substitution**. Moving markers represent local data flow, not network requests or bank transfers.
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="./assets/account-substitution-dark.svg">
-  <img src="./assets/account-substitution-light.svg" alt="Illustrative synthetic account substitution: the approved payee and the payment batch have the same supplier ID, but different masked accounts. R01_ACCOUNT_CHANGED blocks the payment batch." width="100%">
+  <source media="(prefers-reduced-motion: reduce)" srcset="./web_inspector/assets/architecture.svg">
+  <img src="./web_inspector/assets/architecture.gif" alt="Animated BatchSeal architecture: choose a client; authenticate the dual-signed registry against an independent checkpoint; parse and fingerprint payment accounts; run ten rules; block an account substitution; optionally sign evidence. The public inspector and commercial entitlements are separate boundaries." width="100%">
 </picture>
 
-The example illustrates the R01 account-fingerprint comparison. A critical finding produces `BLOCK_FAIL_CLOSED`; the operator must enforce that decision before uploading to a bank.
+[Static diagram / reduced-motion view](./web_inspector/assets/architecture.svg) · [Animation file](./web_inspector/assets/architecture.gif) · [Architecture walkthrough](./docs/architecture.md)
 
-No bank credentials, custody of funds or remote payment-file upload are required by the local core.
+1. **Bind the client.** The local dashboard supplies a session/client context and expected registry head. Each client has separate signing identities and an organisation HMAC key.
+2. **Authenticate trust.** Verify the registry's signed history, active identities and current head against an independently reviewed checkpoint. Missing, stale or inconsistent trust blocks verification by default.
+3. **Parse and fingerprint.** Parse bounded payment bytes using the selected rail profile. Derive HMAC-SHA256 account fingerprints and retain the original file's SHA-256.
+4. **Evaluate rules.** Check account substitution, new payees, shared destinations, lookalikes, amount outliers, split payments, duplicates, dormancy, structural issues and registry integrity.
+5. **Return a decision.** Preserve all findings. The operator must enforce the result and ensure the exact reviewed bytes reach the existing release process.
+6. **Record evidence.** Where available, an Approver-signed certificate binds the file hash, registry head, decision and trust mode. Evidence packs can be verified independently with trusted identities/checkpoints.
+
+| Decision | Meaning |
+| :--- | :--- |
+| `PASS` | No findings from the configured checks against the supplied trusted state. This does not authorise a bank transfer. |
+| `HOLD_FOR_APPROVAL` | One or more findings need review, with no critical finding. |
+| `BLOCK_FAIL_CLOSED` | A critical finding or unverifiable input/trust state prevents a passing result. |
+
+The diagram does not imply two independent human operators: Maker and Approver are distinct cryptographic identities. [Threat model and limitations →](./docs/security-model.md)
 
 ## Quick start
 
-<details open>
-<summary><strong>Install from source</strong></summary>
+Use a trusted Python installation. On Apple Silicon, use native ARM64 Python; Python 3.12+ is a convenient installation choice.
 
-```bash
+```sh
 git clone https://github.com/SativusCrocus/BatchSeal.git
 cd BatchSeal
 python3 -m venv .venv
-source .venv/bin/activate
-python -m pip install -e .
+.venv/bin/python -m pip install --require-hashes -r requirements/runtime.lock
+.venv/bin/python -m pip install --no-deps .
+mkdir -m 700 synthetic-workspace
+.venv/bin/batchseal ui --workspace "$PWD/synthetic-workspace"
 ```
 
-</details>
+Open **http://127.0.0.1:8765**. If that port is in use, add `--port 8766`. The default UI is explicitly a synthetic evaluation workspace. Stop it with Ctrl+C.
 
-**Try it with synthetic files.**
+Generate synthetic files and try stateless inspection:
 
-```bash
-python scripts/generate_demo_fixtures.py --out-dir demo_run
-batchseal inspect demo_run/demo_clean_vendor.ach
-batchseal ui
+```sh
+.venv/bin/python scripts/generate_demo_fixtures.py --out-dir demo_run
+.venv/bin/batchseal inspect demo_run/demo_clean_vendor.ach
 ```
 
-Open the local interface at **http://127.0.0.1:8765**. For a demonstration of payee enrolment, verification, change approval and signed evidence export, see the [step-by-step CLI guide](./docs/usage.md).
+For Windows, native bundles, wheel installation, upgrade/removal and signing limitations, follow the [distribution guide](./docs/distribution.md). Obtain candidate packages from the **Artifacts** section of a successful [CI run](https://github.com/SativusCrocus/BatchSeal/actions/workflows/ci.yml). Verify the manifest and the reviewed source commit; checksums alone do not authenticate a publisher.
 
-## New in v0.4.0
+## Practice workflows
 
-| Advancement | Implementation |
-| :--- | :--- |
-| **Five UK bank CSV adapters** | NatWest Bankline, Barclays.Net, Lloyds, HSBCnet and Santander column-mapping profiles, registered alongside the existing five international format parsers. |
-| **CSV corruption checks** | Guard against merged sort-code/account strings and detect potential leading-zero loss. |
-| **Practice vault manager** | Python API to provision per-client vaults with independently generated signing keys and HMAC keys; default cap of 25 clients. |
-| **Reproducible demonstration** | Synthetic file generator and new parser / vault tests; launch-planning materials are kept separately. |
+- Create a client with distinct Maker, Approver and Recovery identities.
+- Propose a beneficiary change, review it and countersign with the Approver identity.
+- Independently review and import the current registry checkpoint. The application does not silently trust a supplied registry.
+- Verify a synthetic batch, review findings and retain client-specific history and incident notes.
+- Export signed evidence when available; take encrypted backups and test restoration with a separately protected checkpoint.
+- Archive clients or recover a signing role using Recovery plus the surviving role. Archive an original before restoring its identities into another active vault.
 
-Use `--rail` to select the precise UK bank CSV profile. These adapters are not bank-certified, and the practice manager is not a complete multi-tenant application.
+Client switching clears drafts, selected files and secrets. The server validates client context, key binding and expected heads. This remains **one local OS operator workspace**, not secure multi-user tenancy. Raw payment files are not persisted in Practice history.
 
-## The verification mechanism
+## Product surfaces and licensing
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="./assets/verification-dark.svg">
-  <img src="./assets/verification-light.svg" alt="The original payment file and dual-signed payee registry converge at the pre-flight engine. The engine produces a pass, hold or block decision and optional Ed25519-signed evidence." width="100%">
-</picture>
-
-| Layer | Control |
-| :--- | :--- |
-| **Bind** | Organisation-keyed HMAC-SHA256 fingerprint for each rail, bank and account combination. |
-| **Authorise** | Maker and Approver Ed25519 signatures on hash-linked payee registry changes. |
-| **Verify** | Ten deterministic checks for account substitution, new payees, shared destinations, lookalikes, amount outliers, split payments, duplicates, dormancy, format issues and registry integrity. |
-| **Seal** | Optional Ed25519 certificate binds the file SHA-256, registry head and decision. Annual evidence packs include a signed manifest. |
-
-[Detailed protocol, rules and trust boundaries →](./docs/protocol.md)
-
-## Product surfaces
-
-| Surface | Purpose | Launch |
+| Surface | Role | Entry point |
 | :--- | :--- | :--- |
-| **Core CLI** | Multi-format local inspection, registry and pre-flight verification | [CLI guide](./docs/usage.md) |
-| **Local Pro** | Loopback UI for vault setup, proposals, pre-flight and evidence pack export | `batchseal ui` |
-| **Browser inspector** | Stateless syntax checks for NACHA, Bacs and ISO 20022 | [Live inspector](https://batchseal-inspector.vercel.app/) · [HTML source](./web_inspector/index.html) |
-| **Practice** | Multi-client vault provisioning through a Python API | [PracticeVaultManager](./batchseal/engine/practice.py) |
+| **Core CLI** | Free local inspection, registry workflows and verification | [CLI guide](./docs/usage.md) |
+| **Practice dashboard** | Client-bound local approvals, verification, history and recovery | `batchseal ui` |
+| **Legacy single-vault UI** | Existing local setup, enrolment and preflight workflows | `/legacy` on the local server |
+| **Public inspector** | Selected syntax/checksum checks entirely in the visitor's browser; no trusted registry | [Live inspector](https://batchseal-inspector.vercel.app/) |
 
-The browser inspector is not the signed-payee verification engine. The UK CSV and practice additions are local code/API features, not a completed bank integration or practice UI. Offline licence-token primitives are present; a live billing integration is not established. See the [hosted checkout setup](./docs/hosted-checkout.md).
+Core provides inspection and verification. Pro adds supported desktop convenience and new signed evidence; Practice adds multi-client provisioning and enrolment. Support is not claimed to be staffed until an owner is established. Licensed mode uses `--licensed --vendor-key /trusted/vendor-public.txt`; the vendor key must be distributed independently.
+
+**Licence failures never change a payment decision or suppress critical findings.** Expired, revoked, malformed or unavailable commercial state retains Core safety checks and access to existing evidence. Offline revocation takes effect on signed import or expiry of the offline validity window. The Freemius boundary is prepared, but merchant fulfilment and live checkout are not enabled. [Licensing details](./docs/licensing.md) · [Checkout boundary](./docs/hosted-checkout.md)
 
 ## Payment formats
 
-| Core payment formats | UK CSV profiles (v0.4.0) |
+| Core formats | UK bank CSV profiles |
 | :--- | :--- |
 | NACHA ACH — US | NatWest Bankline |
 | Bacs Standard 18 — UK | Barclays.Net |
@@ -114,37 +119,44 @@ The browser inspector is not the signed-payee verification engine. The UK CSV an
 | Direct Entry ABA — Australia | HSBCnet |
 | CPA-005 EFT — Canada | Santander |
 
-[Parser identifiers and UK modulus requirements →](./docs/protocol.md#payment-formats)
+Select the precise profile with `--rail`. These adapters use synthetic fixtures; they are **not bank-certified**. Authoritative layouts and complete UK modulus exception handling remain production gates. The public inspector supports a smaller set of selected checks than the Python core. [Parser and protocol details](./docs/protocol.md)
 
-## Reproducibility
+## Validation and builds
 
-```bash
-python -m unittest discover -s tests -v
-sha256sum -c SHA256SUMS.txt
+```sh
+.venv/bin/python -m unittest discover -s tests -v
+shasum -a 256 -c SHA256SUMS.txt
 ```
 
-The supplied tests use synthetic payment entries and cover multi-rail examples, the localhost API, evidence packs, offline licence tokens, a UK Bankline CSV corruption guard and per-client vault key separation. CI targets Python 3.10, 3.11 and 3.12 and generates a CycloneDX SBOM.
+The 34-test suite covers multi-rail scenarios, trust replacement/rollback, malformed inputs, key rotation/recovery, client isolation, localhost request boundaries, evidence authenticity and entitlement failure handling. It includes 1,000 deterministic malformed-parser samples. Chromium CI exercises complete Practice journeys, recovery, client switching and responsive layouts.
 
-[GitHub Actions](https://github.com/SativusCrocus/BatchSeal/actions) · [Test source](./tests) · [Fixture generator](./scripts/generate_demo_fixtures.py)
+CI tests Linux on Python 3.10/3.11/3.12/3.14, Windows and macOS ARM on Python 3.12, plus Intel Mac source/install tests. Four native builds exercise their frozen executable and bundled UI. Packaging checks install the wheel and source archive in a fresh environment. Bandit, dependency auditing, credential-pattern scanning, a runtime CycloneDX SBOM and artifact checksums run in CI. A separate historical Gitleaks scan was completed during hardening.
+
+The final code candidate passed all 11 jobs; consult [current CI](https://github.com/SativusCrocus/BatchSeal/actions/workflows/ci.yml) for subsequent commits. Repeated wheel builds matched across the local Mac and Linux CI. Native binaries are not claimed reproducible across hosts, and build-tool transitive dependencies are not fully hash-locked.
+
+To regenerate the original architecture artwork, install `requirements/docs.txt` in a separate environment and run `python scripts/generate_architecture.py`. Pillow is documentation tooling only.
 
 ## Security boundary
 
-> [!IMPORTANT]
-> BatchSeal is an early-stage security prototype. It is not independently audited, bank-certified or a guarantee of payment authorisation or regulatory compliance. Evaluate on synthetic files only until the security and integration boundaries have been reviewed.
+- Authenticate initial beneficiaries independently. Protect the current checkpoint outside the files and workspace being checked; a local cache is not an independent trust service.
+- A machine owner or compromised OS user can alter the application, stored state or local clock. Same-privilege filesystem races and malicious browser extensions are outside the enforced boundary.
+- Cooperative locks, atomic writes, bounded reads, client/key checks and loopback Host/Origin/token validation are implemented. They do not replace OS security or independent penetration testing.
+- Explicit `--synthetic-demo` bypasses the checkpoint requirement only for demonstrations; evidence carries that trust mode. It does not disable the verification rules.
+- Signatures establish cryptographic provenance, not bank execution, independent human approval, regulatory compliance or period completeness.
+- Production use still needs independent security review, authoritative bank validation, physical OS/recovery acceptance, signing credentials, merchant sandbox/fulfilment testing and commercial/privacy/support ownership.
 
-- Verify the initial beneficiaries independently and pin trusted public keys and the latest registry head outside the files being checked.
-- Enforce the pre-flight result and upload the exact reviewed bytes. A local checker cannot prevent a bypassed bank workflow or later file swap.
-- Harden loopback request authentication and origin checks, filesystem path handling, secret entry and untrusted browser rendering before real use. Protect local outputs and logs; CSV warnings can contain sensitive identifiers.
-- Separate practice client keys and directories do not by themselves establish secure multi-tenancy. Bank CSV layout conformance and operational controls require further testing.
+[Threat model](./docs/security-model.md) · [Vulnerability disclosure](./SECURITY.md) · [Pilot and audit checklist](./docs/pilot-checklist.md)
 
-[Security model and limitations](./docs/protocol.md#security-boundary)
+## Documentation
+
+| Topic | Guide |
+| :--- | :--- |
+| Architecture and protocol | [Architecture](./docs/architecture.md) · [Protocol](./docs/protocol.md) · [Trust checkpoints](./docs/trust-checkpoints.md) |
+| Installation and Practice | [Distribution](./docs/distribution.md) · [Practice onboarding](./docs/practice-onboarding.md) · [CLI usage](./docs/usage.md) |
+| Operations | [Backup/recovery](./docs/backup-recovery.md) · [Incident response](./docs/incident-response.md) · [Support](./docs/support.md) |
+| Privacy and commercial boundaries | [Data protection](./docs/data-protection.md) · [Licensing](./docs/licensing.md) |
+| Engineering continuity | [Project state](./docs/PROJECT-STATE.md) · [Agent instructions](./AGENTS.md) |
 
 ---
 
-<div align="center">
-
-**BatchSeal** — Payment integrity, before release.
-
-Built by [Sulaiman Balogun](https://github.com/SativusCrocus) · [Apache 2.0](./LICENSE)
-
-</div>
+Built by [Sulaiman Balogun](https://github.com/SativusCrocus) · [Apache-2.0](./LICENSE)

@@ -5,3 +5,4 @@
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 
 .gap-top{margin-top:16px}
+.architecture-intro h1{margin:18px 0 22px}.architecture-intro p{max-width:70ch;font-size:19px}.architecture-viewer{border:1px solid var(--hair);border-radius:12px;overflow:hidden;padding:18px 12px 0;background:var(--bg)}.architecture-viewer label{font-size:14px;cursor:pointer}.architecture-viewer input{accent-color:var(--lime);margin:0 9px 20px 8px}.architecture-viewer input:focus-visible{outline:2px solid var(--lime);outline-offset:4px}.architecture-still{display:none}#staticView:checked~.architecture-motion{display:none}#staticView:checked~.architecture-still{display:block}.architecture-caption{margin-top:14px}.nav-links a[aria-current=page]{color:var(--lime)}@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
