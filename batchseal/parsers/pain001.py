@@ -1,6 +1,7 @@
 """XXE-hardened dual-mode ISO 20022 pain.001 parser (EU IBAN + UK non-IBAN GBDSC)."""
 from __future__ import annotations
 
+import re
 from decimal import Decimal, InvalidOperation
 from typing import List, Optional, Tuple
 
@@ -10,6 +11,15 @@ from defusedxml.common import DefusedXmlException
 from batchseal.crypto.primitives import sha256_hex
 from batchseal.models import ParsedPaymentFile, PaymentEntry
 from batchseal.parsers.checksums import SYNTHETIC_UK_MODULUS_TABLE, uk_modulus_check, valid_iban
+
+
+def _minor_units(text):
+    if not isinstance(text, str) or not re.fullmatch(r"[0-9]{1,15}(?:\.[0-9]{1,2})?", text.strip()):
+        raise ValueError("INVALID_EXACT_AMOUNT")
+    value = int(Decimal(text.strip()) * 100)
+    if value <= 0:
+        raise ValueError("NONPOSITIVE_AMOUNT")
+    return value
 
 
 def _strip_ns(tag: str) -> str:
@@ -51,7 +61,7 @@ def extract_pain001_creditor_account(
         acct = iban_el.text.strip()
         bank = bic_el.text.strip() if (bic_el is not None and bic_el.text) else "SEPA"
         if not valid_iban(acct):
-            structural_errors.append(f"INVALID_IBAN_TX_{seq}: {acct}")
+            structural_errors.append(f"INVALID_IBAN_TX_{seq}")
         return bank, acct
 
     if othr_acct_el is not None and othr_acct_el.text and othr_acct_el.text.strip():
@@ -100,8 +110,8 @@ def parse_iso20022_pain001(
                 structural_errors.append("INVALID_GRPHDR_NBOFTXS")
         if cs_el is not None and cs_el.text:
             try:
-                hdr_ctrl_sum = int((Decimal(cs_el.text.strip()) * 100).to_integral_exact())
-            except InvalidOperation:
+                hdr_ctrl_sum = _minor_units(cs_el.text)
+            except (InvalidOperation, ValueError, OverflowError):
                 structural_errors.append("INVALID_GRPHDR_CTRLSUM")
 
     calc_tx_count = calc_sum_minor = seq = 0
@@ -126,10 +136,12 @@ def parse_iso20022_pain001(
             amt_el = _find_path(tx, "Amt", "InstdAmt")
             ccy = amt_el.attrib.get("Ccy", "EUR") if amt_el is not None else "EUR"
             try:
-                amt_minor = int((Decimal(amt_el.text.strip()) * 100).to_integral_exact())
+                amt_minor = _minor_units(amt_el.text)
             except Exception:
                 structural_errors.append(f"INVALID_INSTDAMT_TX_{seq}")
                 amt_minor = 0
+            if ccy not in ("GBP", "EUR", "USD", "AUD", "CAD"):
+                structural_errors.append(f"UNSUPPORTED_CURRENCY_EXPONENT_TX_{seq}")
             calc_sum_minor += amt_minor
 
             cdtr_nm_el = _find_path(tx, "Cdtr", "Nm")

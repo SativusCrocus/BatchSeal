@@ -46,7 +46,7 @@ class TestWeek2AndWeek3(unittest.TestCase):
 
             def post_json(path, payload):
                 conn = HTTPConnection("127.0.0.1", port, timeout=5)
-                conn.request("POST", path, body=json.dumps(payload).encode("utf-8"), headers={"Content-Type": "application/json"})
+                conn.request("POST", path, body=json.dumps(payload).encode("utf-8"), headers={"Content-Type": "application/json", "X-BatchSeal-Token": srv.session_token})
                 resp = conn.getresponse()
                 data = json.loads(resp.read().decode("utf-8"))
                 conn.close()
@@ -56,6 +56,7 @@ class TestWeek2AndWeek3(unittest.TestCase):
 
             with tempfile.TemporaryDirectory() as td:
                 root = Path(td)
+                srv.workspace = root.resolve()
                 vault = root / "vault"
                 certs = root / "certs"
                 batch_b64 = base64.b64encode(_sample_nacha()).decode("ascii")
@@ -72,6 +73,7 @@ class TestWeek2AndWeek3(unittest.TestCase):
                 })["enrolled_count"], 1)
 
                 pf = post_json("/api/preflight", {
+                    "trust_checkpoint": __import__("batchseal").PayeeLockfile.load(vault / "payees.lock.json", b"").trust_checkpoint(),
                     "file_b64": batch_b64, "lockfile": str(vault / "payees.lock.json"),
                     "maker_key": str(vault / "maker.key.json"), "maker_passphrase": "mp",
                     "approver_key": str(vault / "approver.key.json"), "approver_passphrase": "ap",

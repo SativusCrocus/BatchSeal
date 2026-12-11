@@ -53,7 +53,7 @@ def uk_modulus_check(
     sc = re.sub(r"\D", "", sort_code)
     ac = re.sub(r"\D", "", account_no)
     if len(sc) != 6 or len(ac) != 8:
-        return False, f"UK_STRUCTURAL_ERROR: sort_code={sort_code}, account={account_no}"
+        return False, "UK_STRUCTURAL_ERROR"
     if ac == "00000000" or sc == "000000":
         return False, "UK_ZERO_ACCOUNT_OR_SORTCODE"
     if not weight_table:
@@ -118,3 +118,20 @@ def levenshtein(a: str, b: str) -> int:
             curr.append(min(prev[j] + 1, curr[j - 1] + 1, prev[j - 1] + (ca != cb)))
         prev = curr
     return prev[-1]
+
+
+def near_name_distance(a: str, b: str, limit: int = 2) -> int:
+    """Banded edit distance: return limit+1 for names outside the risk threshold."""
+    if abs(len(a) - len(b)) > limit:
+        return limit + 1
+    previous = {j: j for j in range(min(len(b), limit) + 1)}
+    for i, ca in enumerate(a, 1):
+        current = {0: i} if i <= limit else {}
+        for j in range(max(1, i - limit), min(len(b), i + limit) + 1):
+            current[j] = min(previous.get(j, limit + 1) + 1,
+                             current.get(j - 1, limit + 1) + 1,
+                             previous.get(j - 1, limit + 1) + (ca != b[j - 1]))
+        if not current or min(current.values()) > limit:
+            return limit + 1
+        previous = current
+    return previous.get(len(b), limit + 1)

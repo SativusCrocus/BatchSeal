@@ -9,3 +9,10 @@ venv/
 payees.lock.json
 batch_history.json
 .DS_Store
+
+/practice/
+/licensing/
+*.bsbackup
+*.write-lock
+*.spec
+.vercel/

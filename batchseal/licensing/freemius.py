@@ -12,6 +12,7 @@ from typing import Optional, Tuple
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
 from batchseal.crypto.primitives import sign_payload, verify_signature
+from batchseal.storage import atomic_json, exclusive_lock, read_json
 
 
 def start_local_trial(state_path: Path, days: int = 14, now_utc: Optional[datetime.datetime] = None) -> dict:
@@ -27,7 +28,10 @@ def start_local_trial(state_path: Path, days: int = 14, now_utc: Optional[dateti
         "max_devices": 3,
     }
     state_path.parent.mkdir(parents=True, exist_ok=True)
-    state_path.write_text(json.dumps(doc, indent=2) + "\n", encoding="utf-8")
+    with exclusive_lock(state_path):
+        if state_path.exists():
+            raise ValueError("TRIAL_ALREADY_STARTED")
+        atomic_json(state_path, doc)
     return doc
 
 
@@ -49,7 +53,7 @@ def issue_offline_grace_token(
     return {"license": payload, "signature_ed25519": sign_payload(vendor_signing_priv, payload)}
 
 
-def check_local_entitlement(
+def _check_local_entitlement(
     state_path: Path,
     vendor_pubkey_b64: Optional[str] = None,
     now_utc: Optional[datetime.datetime] = None,
@@ -58,12 +62,13 @@ def check_local_entitlement(
     if not state_path.exists():
         return False, "CORE_FREE", "NO_LICENSE_OR_TRIAL_FOUND"
     now = now_utc or datetime.datetime.now(datetime.timezone.utc)
-    doc = json.loads(state_path.read_text(encoding="utf-8"))
+    doc = read_json(state_path, 65536)
 
     if doc.get("mode") == "LOCAL_TRIAL":
         exp = datetime.datetime.strptime(doc["expires_at_utc"], "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=datetime.timezone.utc)
-        if now <= exp:
-            return True, doc.get("tier", "PRO"), "LOCAL_TRIAL_ACTIVE"
+        start = datetime.datetime.strptime(doc["started_at_utc"], "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=datetime.timezone.utc)
+        if start <= now < exp <= start + datetime.timedelta(days=14) and doc.get("tier") == "PRO":
+            return True, "PRO", "LOCAL_TRIAL_ACTIVE"
         return False, "CORE_FREE", "LOCAL_TRIAL_EXPIRED"
 
     if "license" in doc and "signature_ed25519" in doc:
@@ -71,8 +76,17 @@ def check_local_entitlement(
         if not vendor_pubkey_b64 or not verify_signature(vendor_pubkey_b64, lic, doc["signature_ed25519"]):
             return False, "CORE_FREE", "INVALID_OFFLINE_GRACE_SIGNATURE"
         exp = datetime.datetime.strptime(lic["grace_until_utc"], "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=datetime.timezone.utc)
-        if now <= exp:
-            return True, lic.get("tier", "PRO"), "FREEMIUS_OFFLINE_GRACE_VALID"
+        start = datetime.datetime.strptime(lic["issued_at_utc"], "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=datetime.timezone.utc)
+        if lic.get("mode") == "FREEMIUS_OFFLINE_GRACE" and lic.get("tier") in ("PRO", "PRACTICE") and start <= now < exp <= start + datetime.timedelta(days=30):
+            return True, lic["tier"], "FREEMIUS_OFFLINE_GRACE_VALID"
         return False, "CORE_FREE", "OFFLINE_GRACE_EXPIRED_RENEW_REQUIRED"
 
     return False, "CORE_FREE", "UNRECOGNIZED_LICENSE_STATE"
+
+
+def check_local_entitlement(state_path, vendor_pubkey_b64=None, now_utc=None):
+    """Legacy synthetic trial compatibility; licensed desktop uses signed v2 entitlements."""
+    try:
+        return _check_local_entitlement(state_path, vendor_pubkey_b64, now_utc)
+    except (ValueError, TypeError, KeyError, OSError):
+        return False, "CORE_FREE", "MALFORMED_LICENSE_STATE"

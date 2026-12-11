@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import csv
-from decimal import Decimal, InvalidOperation
 import io
 import re
 from typing import Dict, List, Optional, Tuple
@@ -45,7 +44,10 @@ def parse_uk_bank_csv(
     except UnicodeDecodeError:
         return ParsedPaymentFile(profile, file_hash, [], ["NON_UTF8_UK_CSV"], [])
 
-    rows = [r for r in csv.reader(io.StringIO(text)) if any(cell.strip() for cell in r)]
+    try:
+        rows = [r for r in csv.reader(io.StringIO(text), strict=True) if any(cell.strip() for cell in r)]
+    except csv.Error:
+        return ParsedPaymentFile(profile, file_hash, [], ["MALFORMED_UK_CSV"], [])
     if not rows:
         return ParsedPaymentFile(profile, file_hash, [], ["EMPTY_UK_CSV_FILE"], [])
 
@@ -53,9 +55,13 @@ def parse_uk_bank_csv(
     seq = 0
 
     for row_num, row in enumerate(rows, 1):
-        # Skip header row if amount column is non-numeric label
-        if row_num == 1 and len(row) > amt_i and not re.search(r"\d", row[amt_i]):
-            continue
+        # Only skip a recognisable header, never a malformed first payment.
+        if row_num == 1 and len(row) > max(sc_i, ac_i, nm_i, amt_i, ref_i):
+            labels = [re.sub(r"[^a-z]", "", cell.lower()) for cell in row]
+            if (labels[sc_i] in {"sortcode", "beneficiarysortcode"}
+                    and labels[ac_i] in {"account", "accountnumber", "accountno", "beneficiaryaccountnumber"}
+                    and labels[amt_i] in {"amount", "amountgbp", "paymentamount", "paymentamountgbp"}):
+                continue
         if len(row) <= max(sc_i, ac_i, nm_i, amt_i, ref_i):
             structural_errors.append(f"UK_CSV_ROW_{row_num}_TOO_FEW_COLUMNS")
             continue
@@ -63,7 +69,7 @@ def parse_uk_bank_csv(
         raw_sc = row[sc_i].strip()
         raw_ac = row[ac_i].strip()
         payee_name = row[nm_i].strip()
-        raw_amt = row[amt_i].strip().replace(",", "").replace("£", "")
+        raw_amt = row[amt_i].strip()
         ref = row[ref_i].strip()
 
         sc_digits = _clean_digits(raw_sc)
@@ -77,18 +83,30 @@ def parse_uk_bank_csv(
             continue
         if len(sc_digits) < 6 or len(ac_digits) < 8:
             rail_warnings.append(
-                f"EXCEL_LEADING_ZERO_STRIP_RISK_ROW_{row_num}: sort_code={raw_sc}, account={raw_ac}"
+                f"EXCEL_LEADING_ZERO_STRIP_RISK_ROW_{row_num}"
             )
 
-        try:
-            amt_pence = int((Decimal(raw_amt) * 100).to_integral_exact())
-        except (InvalidOperation, ValueError):
-            structural_errors.append(f"UK_CSV_INVALID_AMOUNT_ROW_{row_num}: {raw_amt}")
+        if not re.fullmatch(r"(?:[0-9]{6}|[0-9]{2}-[0-9]{2}-[0-9]{2})", raw_sc) or not re.fullmatch(r"[0-9]{8}", raw_ac):
+            structural_errors.append(f"UK_CSV_INVALID_BANK_DETAILS_ROW_{row_num}")
+            continue
+
+        # Accept positive GBP amounts with exact penny precision, without rounding.
+        if not re.fullmatch(r"£?(?:[0-9]{1,15}|[0-9]{1,3}(?:,[0-9]{3}){1,4})(?:\.[0-9]{1,2})?", raw_amt):
+            structural_errors.append(f"UK_CSV_INVALID_AMOUNT_ROW_{row_num}")
+            continue
+        whole, _, fraction = raw_amt.removeprefix("£").replace(",", "").partition(".")
+        amt_pence = int(whole) * 100 + int(fraction.ljust(2, "0"))
+        if amt_pence <= 0:
+            structural_errors.append(f"UK_CSV_INVALID_AMOUNT_ROW_{row_num}")
+            continue
+        if not payee_name:
+            structural_errors.append(f"UK_CSV_MISSING_PAYEE_ROW_{row_num}")
             continue
 
         ok_mod, mod_msg = uk_modulus_check(sc_digits, ac_digits, uk_modulus_table)
         if not ok_mod:
             structural_errors.append(f"UK_CSV_ROW_{row_num}_{mod_msg}")
+            continue
 
         seq += 1
         entries.append(PaymentEntry(
@@ -108,6 +126,8 @@ def parse_uk_bank_csv(
             trace_or_e2e_id=ref or f"ROW-{row_num}",
         ))
 
+    if not entries:
+        structural_errors.append("UK_CSV_NO_VALID_PAYMENTS")
     return ParsedPaymentFile(profile, file_hash, entries, structural_errors, rail_warnings)
 
 

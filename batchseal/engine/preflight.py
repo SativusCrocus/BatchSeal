@@ -10,10 +10,10 @@ from batchseal.crypto.primitives import blind_account, mask_account, sha256_hex
 from batchseal.engine.lockfile import PayeeLockfile
 from batchseal.models import Finding, PreFlightReport
 from batchseal.parsers import PARSERS, SYNTHETIC_UK_MODULUS_TABLE
-from batchseal.parsers.checksums import levenshtein, name_skeleton
+from batchseal.parsers.checksums import near_name_distance, name_skeleton
 
 
-def run_batchseal_preflight(
+def _run_preflight(
     raw_bytes: bytes,
     rail: str,
     lockfile: PayeeLockfile,
@@ -22,18 +22,30 @@ def run_batchseal_preflight(
     dual_approval_threshold_cents: int = 1_000_000,
     hard_cap_cents: int = 5_000_000,
     dormancy_days: int = 180,
-    eval_date: str = "2026-12-04",
+    eval_date: Optional[str] = None,
     uk_modulus_table: Optional[List[Tuple[int, int, str, List[int]]]] = SYNTHETIC_UK_MODULUS_TABLE,
+    trusted_checkpoint: Optional[dict] = None,
+    trusted_maker_pubkey: Optional[str] = None,
 ) -> PreFlightReport:
     t0 = time.perf_counter()
     findings: List[Finding] = []
     prior_obligations = prior_batch_obligations or set()
 
-    ok_lock, lock_errs = lockfile.verify_integrity()
+    try:
+        ok_lock, lock_errs = lockfile.verify_integrity()
+        if ok_lock and trusted_checkpoint is not None and not lockfile.verify_checkpoint(trusted_checkpoint):
+            ok_lock, lock_errs = False, ["TRUST_CHECKPOINT_MISMATCH"]
+        if ok_lock and trusted_maker_pubkey is not None and lockfile.current_keys()[0] != trusted_maker_pubkey:
+            ok_lock, lock_errs = False, ["TRUSTED_MAKER_KEY_MISMATCH"]
+        if ok_lock and (not isinstance(org_hmac_key, bytes) or len(org_hmac_key) != 32):
+            ok_lock, lock_errs = False, ["INVALID_ORGANISATION_HMAC_KEY"]
+        head = lockfile.head_hash()
+    except (ValueError, TypeError, KeyError, AttributeError, IndexError):
+        ok_lock, lock_errs, head = False, ["MALFORMED_LOCKFILE"], ""
     if not ok_lock:
         for e in lock_errs:
             findings.append(Finding("R10_LOCKFILE_TAMPER_FAIL_CLOSED", "CRITICAL", None, "SYSTEM", e))
-        return PreFlightReport("BLOCK_FAIL_CLOSED", rail, sha256_hex(raw_bytes), lockfile.head_hash(), 0, 0, 0, findings, (time.perf_counter() - t0) * 1000.0)
+        return PreFlightReport("BLOCK_FAIL_CLOSED", rail, sha256_hex(raw_bytes), head, 0, 0, 0, findings, (time.perf_counter() - t0) * 1000.0)
 
     parser = PARSERS.get(rail)
     if parser is None:
@@ -41,17 +53,20 @@ def run_batchseal_preflight(
         return PreFlightReport("BLOCK_FAIL_CLOSED", rail, sha256_hex(raw_bytes), lockfile.head_hash(), 0, 0, 0, findings, (time.perf_counter() - t0) * 1000.0)
 
     parsed = parser(raw_bytes, uk_modulus_table=uk_modulus_table)
+    if not parsed.entries:
+        findings.append(Finding("R09_STRUCTURAL_INTEGRITY", "CRITICAL", None, "FILE", "NO_PAYMENT_ENTRIES"))
     for err in parsed.structural_errors:
         findings.append(Finding("R09_STRUCTURAL_INTEGRITY", "CRITICAL", None, "FILE", err))
     for warn in parsed.rail_warnings:
         findings.append(Finding("R09_NACHA_2026_COMPLIANCE", "HIGH", None, "BATCH", warn))
 
     by_id, by_skel, locked_by_fp = lockfile.materialized_state()
-    eval_dt = datetime.date.fromisoformat(eval_date)
+    eval_dt = datetime.date.fromisoformat(eval_date) if eval_date else datetime.date.today()
     batch_fp_to_payees: Dict[str, set] = {}
     batch_seen_obligations: set = set()
     batch_payee_payments: Dict[str, List[Tuple[int, int, str]]] = {}
     total_cred = total_deb = 0
+    lookalike_comparisons = 0
 
     for entry in parsed.entries:
         if entry.direction == "CREDIT":
@@ -103,7 +118,12 @@ def run_batchseal_preflight(
             for locked_skel, locked_rec in by_skel.items():
                 if not skel or not locked_skel:
                     continue
-                dist = levenshtein(skel, locked_skel)
+                if abs(len(skel) - len(locked_skel)) > 2:
+                    continue
+                lookalike_comparisons += 1
+                if lookalike_comparisons > 50000:
+                    raise ValueError("LOOKALIKE_COMPARISON_LIMIT")
+                dist = near_name_distance(skel, locked_skel)
                 max_len = max(len(skel), len(locked_skel))
                 if dist <= 2 and max_len >= 6 and (dist / max_len) <= 0.25:
                     lookalike_hit = locked_rec["payee_name"]
@@ -166,3 +186,21 @@ def run_batchseal_preflight(
         total_credit_minor=total_cred, total_debit_minor=total_deb,
         findings=findings, elapsed_ms=(time.perf_counter() - t0) * 1000.0,
     )
+
+
+def run_batchseal_preflight(raw_bytes, rail, lockfile, org_hmac_key, *args,
+                            synthetic_demo=False, **kwargs):
+    """Fail closed at the public decision boundary; demos require explicit opt-in."""
+    pinned = kwargs.get("trusted_checkpoint") is not None
+    try:
+        if not pinned and not synthetic_demo:
+            raise ValueError("INDEPENDENT_TRUST_CHECKPOINT_REQUIRED")
+        report = _run_preflight(raw_bytes, rail, lockfile, org_hmac_key, *args, **kwargs)
+        report.trust_mode = "PINNED" if pinned and not synthetic_demo else "UNPINNED_SYNTHETIC_ONLY"
+        return report
+    except (ValueError, TypeError, KeyError, AttributeError, IndexError, OverflowError, RecursionError):
+        # Never echo untrusted parser/registry data into logs or an exception response.
+        return PreFlightReport("BLOCK_FAIL_CLOSED", rail, sha256_hex(raw_bytes), "", 0, 0, 0,
+            [Finding("R10_UNVERIFIABLE_INPUT", "CRITICAL", None, "SYSTEM",
+                     "INDEPENDENT_TRUST_CHECKPOINT_REQUIRED" if not pinned and not synthetic_demo
+                     else "INVALID_OR_UNVERIFIABLE_INPUT")], 0, "UNVERIFIABLE")

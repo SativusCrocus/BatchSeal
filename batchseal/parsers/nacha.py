@@ -42,11 +42,17 @@ def parse_nacha(raw_bytes: bytes, **_) -> ParsedPaymentFile:
         if len(ln) != 94:
             continue
         rtype = ln[0]
+        if saw_file_control and (rtype != "9" or ln != "9" * 94):
+            structural_errors.append(f"RECORD_AFTER_TRAILER_LINE_{idx}")
         if rtype == "9" and ln == "9" * 94:
             continue
         elif rtype == "1":
+            if idx != 1:
+                structural_errors.append("DUPLICATE_FILE_HEADER")
             continue
         elif rtype == "5":
+            if current_batch is not None:
+                structural_errors.append("UNCLOSED_BATCH")
             sec, desc, eff = ln[50:53].strip(), ln[53:63].strip(), ln[69:75].strip()
             try:
                 eff_iso = datetime.datetime.strptime(eff, "%y%m%d").strftime("%Y-%m-%d")
@@ -156,6 +162,11 @@ def parse_nacha(raw_bytes: bytes, **_) -> ParsedPaymentFile:
             if f_deb != file_debit_cents or f_cred != file_credit_cents:
                 structural_errors.append("FILE_TOTAL_AMOUNT_MISMATCH")
 
+        else:
+            structural_errors.append(f"UNKNOWN_RECORD_TYPE_LINE_{idx}")
+
+    if current_batch is not None:
+        structural_errors.append("MISSING_BATCH_CONTROL")
     if not saw_file_control:
         structural_errors.append("MISSING_FILE_CONTROL_TYPE_9")
 

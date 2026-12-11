@@ -59,6 +59,7 @@ class PreFlightReport:
     total_debit_minor: int
     findings: List[Finding]
     elapsed_ms: float
+    trust_mode: str = "UNPINNED_SYNTHETIC_ONLY"
 
     @property
     def total_credit_cents(self) -> int:
