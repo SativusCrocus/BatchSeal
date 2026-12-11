@@ -15,3 +15,4 @@ batch_history.json
 *.bsbackup
 *.write-lock
 *.spec
+.vercel/

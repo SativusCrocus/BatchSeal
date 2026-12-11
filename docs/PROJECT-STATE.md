@@ -10,7 +10,11 @@ https://github.com/SativusCrocus/BatchSeal/actions/runs/48592390295
 Implementation, automated validation and candidate packaging are complete within the
 available environment. Subsequent documentation-only commits record these results; use
 PR #1 for current-head CI status. Artifacts identify the tested code commit in build metadata.
-No production release, merge or live billing is authorised.
+The user subsequently authorised committing/pushing all updates, merging PR #1 and deploying
+the public inspector to the existing Vercel project. Live billing and real payment processing
+remain disabled. Deployment covers only `web_inspector/`; client vaults and the local engine
+must never be uploaded. The documentation-head ARM CI job was cancelled before starting
+twice because GitHub could not allocate a hosted runner; the final code matrix above passed.
 
 ## Completed implementation
 - Fail-closed unpinned trust; explicit signed synthetic labels; validated registry events,
@@ -85,8 +89,9 @@ that statement is limited to this review and does not establish production secur
 6. Commercial/privacy/retention review, named private support and incident ownership.
 
 ## Exact next actions
-No further implementation milestone is open for this synthetic candidate. Review draft PR #1,
-the successful code-candidate CI and current-head checks. Preserve the 0.5.0rc1 artifact
+The user has approved merging PR #1 and deploying the static inspector. Verify the exact
+merge commit, deploy only `web_inspector/` to the existing Vercel project, then check HTTPS
+responses, CSP hashes, local-only sample processing and disabled checkout. Preserve the 0.5.0rc1 artifact
 checksums and build provenance before the 14-day CI artifact retention expires.
 
 Before any production rollout, the owner must arrange independent security/bank validation,

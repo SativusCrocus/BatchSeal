@@ -62,4 +62,3 @@ and new signed evidence remain unavailable. Status reports
 `LICENSE_STATE_UNAVAILABLE_REVIEW_REQUIRED`. Existing licence state is not reset or discarded:
 investigate filesystem/lock health and restore an authentic state backup before reactivation.
 Never delete the state or a live writer's lock to bypass serial or revocation controls.
-
