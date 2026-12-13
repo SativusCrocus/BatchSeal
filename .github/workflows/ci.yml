@@ -69,7 +69,7 @@ jobs:
           cyclonedx-py requirements requirements/runtime.lock -o dist/batchseal-runtime.cdx.json
           python scripts/artifact_checksums.py dist
           python scripts/artifact_checksums.py dist --verify
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: batchseal-portable-reviewed-candidate
           path: dist/*.*
@@ -99,7 +99,7 @@ jobs:
           SOURCE_DATE_EPOCH: '1796774400'
       - run: python scripts/artifact_checksums.py dist
       - run: python scripts/artifact_checksums.py dist --verify
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: batchseal-native-${{ matrix.os }}-unsigned
           path: |
