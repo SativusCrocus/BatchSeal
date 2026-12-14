@@ -112,3 +112,9 @@ Pillow is optional documentation tooling only; application dependencies are unch
 Vercel deployment is authorised but not yet completed: the saved CLI token was invalid.
 A standard Vercel device sign-in was opened; authentication is the remaining external step.
 Do not claim the new website is deployed until the CLI confirms and HTTPS/browser checks pass.
+
+## Local frontend review — 2026-12-14
+Public inspector and Practice presentation updated against 90d2118. Practice uses a
+collapsible mobile menu with heading focus after navigation. The public illustration
+shows a synthetic desktop decision. Browser checks remain structural only. No release,
+deployment, payment logic or entitlement change is included.
