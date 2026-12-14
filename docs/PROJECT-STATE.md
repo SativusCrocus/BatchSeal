@@ -112,3 +112,9 @@ Pillow is optional documentation tooling only; application dependencies are unch
 Vercel deployment is authorised but not yet completed: the saved CLI token was invalid.
 A standard Vercel device sign-in was opened; authentication is the remaining external step.
 Do not claim the new website is deployed until the CLI confirms and HTTPS/browser checks pass.
+
+## Local review — 2026-12-14
+Base 90d2118 passed GitHub Actions run 49125522597. The local patch checks complete
+flat artifact inventories and refreshes source hashes including Dependabot. The original
+candidate downloads and their provenance still require separate archival and verification.
+No deployment, signing or release is implied by these checks.
