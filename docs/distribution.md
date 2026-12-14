@@ -39,7 +39,9 @@ payment authorisation. The vendor public key is base64 Ed25519, distributed inde
 
 ## Portable wheel / native bundle
 
-Obtain artifacts and `SHA256SUMS.txt` from the same reviewed CI run. Verify the manifest using
+Obtain artifacts and `SHA256SUMS.txt` from the same reviewed CI run. Use a clean
+directory for each complete download. Verification checks every top-level file once,
+rejects symbolic links and excludes unpacked subdirectories. Verify the manifest using
 `python scripts/artifact_checksums.py /path/to/artifacts --verify`. Checksums detect corruption;
 they do not authenticate a maliciously replaced manifest. Authenticate the commit/run separately.
 
