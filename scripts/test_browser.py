@@ -120,6 +120,15 @@ def run():
                 page.set_viewport_size({"width": 390, "height": 844})
                 page.get_by_role('button', name='Overview', exact=True).click()
                 assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+                menu = page.get_by_role('button', name='Workspace menu')
+                expect(menu).to_have_attribute('aria-expanded', 'false')
+                menu.click()
+                page.locator('[data-panel=history]').click()
+                expect(page.locator('#history h1')).to_be_focused()
+                expect(menu).to_have_attribute('aria-expanded', 'false')
+                menu.click()
+                page.get_by_role('button', name='Overview', exact=True).click()
+                expect(page.locator('#overview')).to_be_visible()
                 assert not errors, errors
                 assert not external, external
                 browser.close()

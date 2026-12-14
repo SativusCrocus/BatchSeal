@@ -50,3 +50,19 @@ bindForm('#rotation-form',async(form,submitter)=>{const d=await api(submitter.na
 
 async function licenseStatus(){const r=await fetch('/api/license',{method:'POST',headers:{'Content-Type':'application/json','X-BatchSeal-Token':token},body:JSON.stringify({action:'status'})});const d=await r.json();if(!r.ok)throw Error(d.error);$('#license-status').textContent='Tier: '+d.tier+' · '+d.reason+' · Installation ID: '+d.device_id;}
 $('nav button[data-panel=licensing]').addEventListener('click',()=>licenseStatus().catch(e=>status(e.message,true)));
+
+const menuToggle = $('#menu-toggle');
+menuToggle.addEventListener('click', () => {
+  const expanded = menuToggle.getAttribute('aria-expanded') === 'true';
+  menuToggle.setAttribute('aria-expanded', String(!expanded));
+});
+$('#workspace-nav').addEventListener('click', event => {
+  if (!event.target.closest('button') || !menuToggle.offsetWidth) return;
+  menuToggle.setAttribute('aria-expanded', 'false');
+  const heading = $('.panel:not([hidden]) h1');
+  if (heading) {
+    heading.tabIndex = -1;
+    heading.focus({preventScroll:true});
+    heading.scrollIntoView({block:'center'});
+  }
+});

@@ -1,5 +1,40 @@
-<!doctype html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#111315"><title>BatchSeal — Verify before money moves | Free payment file inspector</title><meta name="description" content="Inspect synthetic NACHA, Bacs and ISO 20022 payment files locally. Explore signed-payee verification, without sending payment files to a server."><link rel="stylesheet" href="styles.css"></head><body><a class="skip" href="#main">Skip to content</a><header class="masthead"><div class="wrap nav"><a class="brand" href="./" aria-label="BatchSeal home"><svg viewBox="0 0 38 38" aria-hidden="true"><path d="M12 2H2v32h10M24 2h10v32H24M9 9h14M9 16h14M9 23h9"/><path d="m21 25 4 4 11-13" stroke-linecap="round" stroke-linejoin="round"/></svg>BatchSeal</a><span class="nav-version">/ v0.5.0rc1</span><nav class="nav-links" aria-label="Main navigation"><a href="./#inspector">Inspector</a><a href="./#mechanism">Mechanism</a><a href="architecture.html">Architecture</a><a href="./#demo-video">Demo</a><a href="https://github.com/SativusCrocus/BatchSeal" rel="noopener noreferrer">GitHub</a><a class="nav-cta" href="pro.html">Founding Pro</a></nav></div></header><main id="main" class="wrap">
-<section class="hero" aria-labelledby="hero-title"><div class="hero-copy"><div class="eyebrow">LOCAL-FIRST PAYMENT INTEGRITY / OPEN CORE</div><h1 id="hero-title">Verify before<br>money <em>moves.</em></h1><p>Payment files can pass format checks while still directing money to the wrong account. Inspect the structure for free. Explore the signed-payee verification engine that checks authorised state.</p><div class="actions"><a class="btn" href="#inspector">Open free inspector →</a><a class="btn btn-ghost" href="#demo-video">Watch the 90-second demo</a></div></div><div class="hero-art" aria-hidden="true"></div></section>
+<!doctype html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#08121c"><title>BatchSeal — Verify before money moves | Free payment file inspector</title><meta name="description" content="Inspect synthetic NACHA, Bacs and ISO 20022 payment files locally. Explore signed-payee verification, without sending payment files to a server."><link rel="stylesheet" href="styles.css"></head><body><a class="skip" href="#main">Skip to content</a><header class="masthead"><div class="wrap nav"><a class="brand" href="./" aria-label="BatchSeal home"><svg viewBox="0 0 38 38" aria-hidden="true"><path d="M12 2H2v32h10M24 2h10v32H24M9 9h14M9 16h14M9 23h9"/><path d="m21 25 4 4 11-13" stroke-linecap="round" stroke-linejoin="round"/></svg>BatchSeal</a><span class="nav-version">/ v0.5.0rc1</span><nav class="nav-links" aria-label="Main navigation"><a href="./#inspector">Inspector</a><a href="./#mechanism">How it works</a><a href="architecture.html">Architecture</a><a href="./#demo-video">Demo</a><a href="https://github.com/SativusCrocus/BatchSeal" rel="noopener noreferrer">GitHub</a><a class="nav-cta" href="pro.html">Founding Pro</a></nav></div></header><main id="main" class="wrap">
+<section class="hero" aria-labelledby="hero-title">
+  <div class="hero-copy">
+    <div class="eyebrow">Payment file verification</div>
+    <h1 id="hero-title">Verify before<br>money <em>moves.</em></h1>
+    <p>Check a synthetic payment file in your browser. See how the local desktop app catches a changed account even when the file format passes.</p>
+    <div class="actions">
+      <a class="btn" href="#inspector">Open free inspector <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 8h12m-5-5 5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></a>
+      <a class="btn btn-ghost" href="#demo-video"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M4 2L14 8 4 14Z"/></svg>Watch 90s demo</a>
+    </div>
+  </div>
+  <div class="hero-art">
+    <svg viewBox="-240 -210 480 420" aria-hidden="true" class="seal">
+      <defs>
+        <linearGradient id="thread" x2="1" y2="1">
+          <stop stop-color="#aefff1"/><stop offset=".48" stop-color="#28dfc0"/><stop offset="1" stop-color="#458bfc"/>
+        </linearGradient>
+        <g id="petal"><ellipse rx="171" ry="119" transform="rotate(0)"/><ellipse rx="171" ry="119" transform="rotate(2)"/><ellipse rx="171" ry="119" transform="rotate(4)"/><ellipse rx="171" ry="119" transform="rotate(6)"/><ellipse rx="171" ry="119" transform="rotate(8)"/><ellipse rx="171" ry="119" transform="rotate(10)"/><ellipse rx="171" ry="119" transform="rotate(12)"/><ellipse rx="171" ry="119" transform="rotate(14)"/><ellipse rx="171" ry="119" transform="rotate(16)"/><ellipse rx="171" ry="119" transform="rotate(18)"/></g>
+        <g id="weave"><use href="#petal" transform="rotate(0)"/><use href="#petal" transform="rotate(20)"/><use href="#petal" transform="rotate(40)"/><use href="#petal" transform="rotate(60)"/><use href="#petal" transform="rotate(80)"/><use href="#petal" transform="rotate(100)"/><use href="#petal" transform="rotate(120)"/><use href="#petal" transform="rotate(140)"/><use href="#petal" transform="rotate(160)"/></g>
+      </defs>
+      <g transform="translate(0 -23)" stroke="url(#thread)" fill="none">
+        <circle r="184" stroke-dasharray="1 5" stroke-width="5"/>
+        <circle r="192" opacity=".28"/>
+        <g class="spin" stroke-width=".65"><use href="#weave"/></g>
+        <use href="#weave" transform="scale(.76)" stroke-width=".65" opacity=".56"/>
+        <circle r="83" fill="#09252e"/><circle r="76" stroke-dasharray="1 4"/>
+        <path d="M0-51 Q19-38 42-35 Q44 26 0 49 Q-44 26-42-35 Q-19-38 0-51Z" stroke-width="3"/>
+        <path d="M-19-4 -5 10 21-17" stroke="#a2ffe7" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+      </g>
+    </svg>
+    <figure class="example">
+      <figcaption>Desktop example · Synthetic <b>Block</b></figcaption>
+      <strong>Account changed</strong>
+      <div>Approved ••1824 <span>→</span> File ••7369</div>
+    </figure>
+  </div>
+</section>
 <div class="trustbar"><div><strong>Zero file uploads</strong>Browser-local checks</div><div><strong>SHA-256</strong>Exact file fingerprint</div><div><strong>Ed25519 / HMAC</strong>Local core verification</div><div><strong>Synthetic evaluation</strong>Security prototype</div></div>
 <section class="section" id="inspector"><div class="section-head"><div><span class="eyebrow">01 / FREE BROWSER TOOL</span><h2>Inspect a payment batch.</h2><p>Selected structural and checksum checks for US NACHA ACH, UK Bacs Standard 18 and ISO 20022 pain.001. No sign-up. No payment file upload.</p></div><span class="badge">Local processing · open access</span></div>
 <div class="tool"><div class="tool-head"><strong>BatchSeal / Zero-upload inspector</strong><span class="small">NACHA · Bacs · pain.001</span></div><div class="tool-body">
