@@ -118,3 +118,6 @@ Public inspector and Practice presentation updated against 90d2118. Practice use
 collapsible mobile menu with heading focus after navigation. The public illustration
 shows a synthetic desktop decision. Browser checks remain structural only. No release,
 deployment, payment logic or entitlement change is included.
+
+## Distribution review, 15 December 2026
+Two educational routes open synthetic browser examples for a short Bacs record and a payroll descriptor warning. Descriptor messages ask for purpose review. The inspector CSP hash follows the script change. Desktop decisions, billing and signed evidence remain unchanged. No release included.

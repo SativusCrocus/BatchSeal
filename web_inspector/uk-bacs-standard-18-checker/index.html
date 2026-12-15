@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bacs Standard 18 format check | BatchSeal</title>
+<meta name="description" content="What happens when one character disappears from a payment record? Run a deliberately shortened synthetic example in the browser inspector."><link rel="stylesheet" href="../field-guide.css"></head>
+<body><main><nav><a href="/">BatchSeal</a><small>WORKED EXAMPLE</small></nav>
+<h1>Bacs Standard 18 format check</h1><p>What happens when one character disappears from a payment record? Run a deliberately shortened synthetic example in the browser inspector.</p>
+
+<article><header><small>01 / SYNTHETIC BACS</small><b>Record length</b></header>
+<h2>99 characters in a 100-character row</h2>
+<p>Line 1 contains an 80-character VOL1 label. The second line is one character short. Expect a structural error on line 2. This example only tests record width.</p>
+<a class="cta" href="/#short-bacs">Run the short record →</a></article>
+<h2>What the check covers</h2><p>The inspector recognises selected 80-character labels and 100 or 106-character data rows. It checks the amount field and sums selected entries. It does not reconcile trailer totals, validate a complete bank profile or confirm who owns an account.</p>
+<p>Use synthetic data only. Never release payments based on this demo.</p>
+<a href="/#demo-video">Watch the separate desktop registry comparison →</a>
+</main></body></html>
