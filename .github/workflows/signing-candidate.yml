@@ -40,7 +40,7 @@ jobs:
           BATCHSEAL_NOTARY_PROFILE: ${{ vars.BATCHSEAL_NOTARY_PROFILE }}
         run: |
           "$RUNNER_TEMP/batchseal-signing-env/bin/python" scripts/sign_macos_candidate.py dist/batchseal --output "$RUNNER_TEMP/BatchSeal-reviewed.dmg" --execute
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: batchseal-signed-candidate-not-a-release
           path: ${{ runner.temp }}/BatchSeal-reviewed.dmg
